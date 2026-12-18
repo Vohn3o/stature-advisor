@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         STATURE Price & Route Advisor
 // @namespace    makithegreat3o
-// @version      10.6
-// @description  Android-fit Trade Log, Exact UTC Profit, MADE HERE Co-op Sync & Purchase Feed
+// @version      10.9
+// @description  Android-fit Trade Log, Exact UTC Profit, Self-Learning Daily Limits & Co-op Sync
 // @author       makithegreat3o
 // @include      *playstature.com*
 // @updateURL    https://raw.githubusercontent.com/Vohn3o/stature-advisor/main/stature-advisor.user.js
@@ -65,13 +65,13 @@
     return c.textContent || '';
   };
 
-    function loadDaily() {
+        function loadDaily() {
     const today = utcDay();
     try {
       const d = JSON.parse(localStorage.getItem('dy66') || '{}');
-            if (d.day === today) return { ver: 102, day: today, profit: +d.profit || 0, quota: d.quota || {}, seen: d.seen || {}, openLots: d.openLots || {} };
+            if (d.day === today) return { ver: 102, day: today, profit: +d.profit || 0, startLife: +d.startLife || 0, quota: d.quota || {}, seen: d.seen || {}, openLots: d.openLots || {} };
     } catch (_) {}
-    return { ver: 102, day: today, profit: 0, quota: {}, seen: {}, openLots: {} };
+    return { ver: 102, day: today, profit: 0, startLife: 0, quota: {}, seen: {}, openLots: {} };
   }
 
   function saveDaily(d) {
@@ -196,15 +196,22 @@
       if (/Ready to collect|Claim loot|Collect loot/i.test(txt) && tm.scav) tm.scav.end = now;
       else if (!/left/i.test(txt)) delete tm.scav;
     }
+            const workSec = txt.match(/Workbenches[\s\S]{0,600}/i)?.[0] || '';
+        const cr = workSec.match(/in use[^\n\r]*[\n\r]+\s*([^\n\r]+?)\s*[\n\r]+\s*(?:(\d+)\s*h\s*)?(?:(\d+)\s*m\s*)?(?:(\d+)\s*s\s*)?left\s*[·•]\s*\+[\d,]+\s*XP/i)
+            || workSec.match(/([A-Za-z][A-Za-z\s×x'()-]{2,40}?)(?=\s*(?:\d+\s*[hms]\s*)+left)\s*(?:(\d+)\s*h\s*)?(?:(\d+)\s*m\s*)?(?:(\d+)\s*s\s*)?left\s*[·•]\s*\+[\d,]+\s*XP/i);
+    if (cr && durMs(0, cr[2], cr[3], cr[4]) > 0) {
+      const cLbl = cr[1].replace(/^[\s\S]*?(?:level\s*\d+|in use|Workbenches)\s*/i, '').trim();
+      tm.craft = { lbl: '🔨 ' + cLbl, end: now + durMs(0, cr[2], cr[3], cr[4]), act: 'FORGED!', url: path || '/workshop' };
+      try { const dm = JSON.parse(localStorage.getItem('tm_dismiss') || '{}'); delete dm.craft; localStorage.setItem('tm_dismiss', JSON.stringify(dm)); } catch (_) {}
+    } else if (/Workbenches|Crafting mas/i.test(txt) && !/\bleft\s*[·•]\s*\+[\d,]+\s*XP/i.test(workSec) && tm.craft) tm.craft.end = now;
 
-        const workSec = txt.match(/Workbenches[\s\S]{0,450}/i)?.[0] || '';
-    const cr = workSec.match(/(\d+\s*[×x]\s*[^\n\r]+?)\s*(?:(\d+)\s*h\s*)?(?:(\d+)\s*m\s*)?(?:(\d+)\s*s\s*)?left\s*[·•]\s*\+[\d,]+\s*XP/i);
-    if (cr && durMs(0, cr[2], cr[3], cr[4]) > 0) tm.craft = { lbl: '🔨 ' + cr[1].trim(), end: now + durMs(0, cr[2], cr[3], cr[4]), act: 'FORGED!', url: path || '/workshop' };
-    else if (/Workbenches|Crafting mas/i.test(txt) && !/\bleft\s*[·•]\s*\+[\d,]+\s*XP/i.test(workSec) && tm.craft) tm.craft.end = now;
-
+    const petUrl = path.includes('pet') || path.includes('kennel') || path.includes('companion') ? path : '/pets';
     const pt = txt.match(/Train in\s*(?:(\d+)\s*h\s*)?(?:(\d+)\s*m\s*)?(?:(\d+)\s*s)?/i);
-    if (pt && durMs(0, pt[1], pt[2], pt[3]) > 0) tm.pet = { lbl: '🐦 Pet Train', end: now + durMs(0, pt[1], pt[2], pt[3]), act: 'TRAIN!', url: path.includes('pet') || path.includes('kennel') || path.includes('companion') ? path : '/pets', kw: 'Kennel|Pets|Companion' };
-    else if (/The kennel|Racing Pigeon|Rename or rehome/i.test(txt) && /Ready to train|Start training/i.test(txt)) delete tm.pet;
+    if (pt && durMs(0, pt[1], pt[2], pt[3]) > 0) {
+      tm.pet = { lbl: '🐦 Pet Train', end: now + durMs(0, pt[1], pt[2], pt[3]), act: 'FEED!', url: petUrl, kw: 'Kennel|Pets|Companion' };
+    } else if (/The kennel|Racing Pigeon|Rename or rehome/i.test(txt) && /Ready to train|Start training|Train\b/i.test(txt)) {
+      tm.pet = { lbl: '🐦 Pet Train', end: now, act: 'TRAIN!', url: petUrl, kw: 'Kennel|Pets|Companion' };
+    }
 
         const labSec = txt.match(/Lab benches[\s\S]{0,450}/i)?.[0] || '';
     const ch = labSec.match(/(\d+\s*[×x]\s*[^\n\r]+?)\s*(?:(\d+)\s*h\s*)?(?:(\d+)\s*m\s*)?(?:(\d+)\s*s\s*)?left\s*[·•]\s*\+[\d,]+\s*XP/i);
@@ -259,19 +266,22 @@
     const youHave = txt.match(/You have\s+(\d+)\s+units/i);
         if ((youHave && +youHave[1] === 0) || /CARGO HOLD\s*0\b/i.test(txt)) held = [];
 
-                txt.split(/(?=(?:Bought|Sold|Customs seized)\s+\d+)/i).forEach((seg, idx) => {
-      const m = seg.match(/^(Bought|Sold)\s+(\d+)\s*(?:[×xX]|[^\w\s])\s*(Greyhaven Textiles|Refurbished Electronics|Smoked Fish|Machine Parts|Bellmere Wine|Duty-free Tobacco|Unregistered Gun Parts|Unlicensed Pharmaceuticals|Counterfeit Watches)\s+in\s+(Greyhaven|Saltmarsh Harbour|Ironford|Bellmere Spa|Kestrel Crossing)[\s\S]{0,220}?£([\d,]+)(?:[\s\S]{0,80}?profit\s*£(-?[\d,]+))?/i);
+                        txt.split(/(?=(?:Bought|Sold|Customs seized)\s+\d+)/i).forEach((seg, idx) => {
+      const normSeg = seg.replace(/\s+/g, ' ').trim();
+      const m = normSeg.match(/^(Bought|Sold)\s+(\d+)\s*(?:[×xX]|[^\w\s])\s*(Greyhaven Textiles|Refurbished Electronics|Smoked Fish|Machine Parts|Bellmere Wine|Duty-free Tobacco|Unregistered Gun Parts|Unlicensed Pharmaceuticals|Counterfeit Watches)\s+in\s+(Greyhaven|Saltmarsh Harbour|Ironford|Bellmere Spa|Kestrel Crossing)[\s\S]{0,240}?£([\d,]+)/i);
       if (m) {
         hits++;
         const act = m[1].toLowerCase(), q = +m[2], it = m[3], ct = m[4].toLowerCase().replace(/\b\w/g, x => x.toUpperCase());
-        const tot = +m[5].replace(/,/g, ''), expProfit = m[6] ? +m[6].replace(/,/g, '') : null, u = q ? Math.round(tot / q) : 0, parsed = parseAgo(seg);
+        const tot = +m[5].replace(/,/g, ''), u = q ? Math.round(tot / q) : 0, parsed = parseAgo(normSeg);
+        const pMatch = normSeg.match(/profit\s*[:\s]*([+-]?)\s*£([\d,]+)/i);
+        const expProfit = pMatch ? ((pMatch[1] === '-' ? -1 : 1) * +pMatch[2].replace(/,/g, '')) : null;
         if (u > 0) logs.push({ act, q, it, ct, u, tot, expProfit, ts: parsed || now, idx });
         return;
       }
-      const sz = seg.match(/^Customs seized\s+(\d+)\s*(?:[×xX]|[^\w\s])\s*(Greyhaven Textiles|Refurbished Electronics|Smoked Fish|Machine Parts|Bellmere Wine|Duty-free Tobacco|Unregistered Gun Parts|Unlicensed Pharmaceuticals|Counterfeit Watches)[\s\S]{0,140}?lost\s*£([\d,]+)/i);
+      const sz = normSeg.match(/^Customs seized\s+(\d+)\s*(?:[×xX]|[^\w\s])\s*(Greyhaven Textiles|Refurbished Electronics|Smoked Fish|Machine Parts|Bellmere Wine|Duty-free Tobacco|Unregistered Gun Parts|Unlicensed Pharmaceuticals|Counterfeit Watches)[\s\S]{0,140}?lost\s*£([\d,]+)/i);
       if (sz) {
         hits++;
-        const q = +sz[1], it = sz[2], tot = +sz[3].replace(/,/g, ''), parsed = parseAgo(seg);
+        const q = +sz[1], it = sz[2], tot = +sz[3].replace(/,/g, ''), parsed = parseAgo(normSeg);
         logs.push({ act: 'seized', q, it, ct: '', u: 0, tot, expProfit: null, ts: parsed || now, idx });
       }
     });
@@ -281,24 +291,24 @@
       const utcStart = Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), new Date(now).getUTCDate());
       let todayProfitCalc = 0;
       let hasTodayProfitRow = false;
-            const isTradeLog = /Trade log/i.test(txt) || location.pathname.includes('trade');
+      const isTradeLog = /Trade log/i.test(txt) || location.pathname.includes('trade');
       const seenPageCounts = {};
 
       [...logs].reverse().forEach(e => {
         if (e.act === 'bought') {
           open[e.it] = { ...e };
-                    if (e.ts >= (utcStart - 1800000) && ORIGIN_MAP[e.it] === e.ct) {
-            const baseKey = 'B|' + e.it + '|' + e.q + '|' + e.tot + '|' + Math.round(e.ts / 3600000);
+          if (e.ts >= (utcStart - 1800000) && ORIGIN_MAP[e.it] === e.ct) {
+            const baseKey = 'B|' + e.it + '|' + e.q + '|' + e.tot;
             seenPageCounts[baseKey] = (seenPageCounts[baseKey] || 0) + 1;
             const rowKey = baseKey + '#' + seenPageCounts[baseKey];
-                        if (!dy.seen[rowKey]) {
+            if (!dy.seen[rowKey]) {
               dy.seen[rowKey] = 1;
               const prevQ = dy.quota[e.it] || { city: e.ct, b: 0, left: DAILY_CAP, ts: now, src: 'log' };
               const nextB = Math.min(DAILY_CAP, (prevQ.b || 0) + e.q);
               dy.quota[e.it] = { city: e.ct, b: nextB, left: Math.max(0, DAILY_CAP - nextB), ts: now, src: prevQ.src || 'log' };
               const shortBuy = e.it.replace(/^(?:Greyhaven|Counterfeit|Unregistered|Duty-free|Unlicensed)\s+/i, '');
               localStorage.setItem('lastBuyMsg66', getWho() + ' bought ' + e.q + 'x ' + shortBuy + ' (' + nextB + '/100)');
-            }
+                      }
           }
         } else if (e.act === 'seized') {
           if (open[e.it]) {
@@ -325,8 +335,35 @@
         }
       });
 
-      if (isTradeLog && (hasTodayProfitRow || logs.some(x => x.ts < utcStart))) {
-        dy.profit = todayProfitCalc;
+                  const lifeM = txt.match(/Trading profit\s*£([\d,]+)/i);
+      const lifeProfit = lifeM ? +lifeM[1].replace(/,/g, '') : null;
+      let visSeized = 0;
+      logs.forEach(x => { if (x.act === 'seized' && x.ts >= utcStart) visSeized += x.tot; });
+                  const soldToday = {};
+      logs.forEach(x => { if (x.act === 'sold' && x.ts >= utcStart) soldToday[x.it] = (soldToday[x.it] || 0) + x.q; });
+      Object.keys(soldToday).forEach(it => {
+        const curB = (typeof dy.quota[it] === 'object' ? dy.quota[it].b : +dy.quota[it]) || 0;
+        const nextB = Math.max(curB, Math.min(DAILY_CAP, soldToday[it]));
+        dy.quota[it] = { city: ORIGIN_MAP[it] || '', b: nextB, left: Math.max(0, DAILY_CAP - nextB), ts: now, src: 'sold' };
+      });
+      const cleanTxt = txt.replace(/City Daily 100-Limit[\s\S]*?Route Advisor v[\d.]+/i, '');
+      if (/Buy\s+Sell\s+Held/i.test(cleanTxt)) {
+        ITEMS.forEach(ci => {
+          const esc = ci.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const m1 = cleanTxt.match(new RegExp(esc + '[\\s\\S]{0,160}?(\\d+)\\s+left to buy today', 'i'));
+          if (m1) {
+            const mhBought = Math.max(0, Math.min(DAILY_CAP, DAILY_CAP - (+m1[1])));
+            const curB = (typeof dy.quota[ci] === 'object' ? dy.quota[ci].b : +dy.quota[ci]) || 0;
+            const nextB = Math.max(curB, mhBought);
+            dy.quota[ci] = { city: ORIGIN_MAP[ci] || '', b: nextB, left: Math.max(0, DAILY_CAP - nextB), ts: now, src: 'market' };
+          }
+        });
+      }
+      if (lifeProfit !== null) {
+        if (!dy.startLife) dy.startLife = lifeProfit - Math.max(0, todayProfitCalc + visSeized);
+        dy.profit = (lifeProfit - dy.startLife) - visSeized;
+      } else if (isTradeLog && (hasTodayProfitRow || logs.some(x => x.ts < utcStart))) {
+        dy.profit = Math.max(dy.profit || 0, todayProfitCalc);
       }
       rt._open = {};
       Object.values(open).forEach(b => { rt._open[b.it + '|' + b.ct] = { b: b.u, bms: b.ts }; });
@@ -352,15 +389,22 @@
       const mh = [];
       if (ct) db[ct] = db[ct] || {};
 
-      ITEMS.forEach(nm => {
+                  ITEMS.forEach(nm => {
         const p = txt.indexOf(nm);
         if (p !== -1) {
-          const ch = txt.slice(p, p + 360);
+          let endP = p + 360;
+          ITEMS.forEach(other => {
+            if (other !== nm) {
+              const op = txt.indexOf(other, p + nm.length);
+              if (op !== -1 && op < endP) endP = op;
+            }
+          });
+          const ch = txt.slice(p, endP);
           const b = +(ch.match(/BUY[\s\S]{0,25}?£([\d,]+)/i)?.[1] || '0').replace(/,/g, '');
           const s = +(ch.match(/SELL[\s\S]{0,25}?£([\d,]+)/i)?.[1] || '0').replace(/,/g, '');
           const h = +(ch.match(/HELD[\s\S]{0,20}?(\d+)/i)?.[1] || 0);
-                    const leftMatch = ch.match(/(\d+)\s*left to buy today/i);
           const isMadeHere = ORIGIN_MAP[nm] === ct;
+          const leftMatch = isMadeHere ? ch.match(/(\d+)\s*left to buy today/i) : null;
           const maxedMatch = isMadeHere && /daily limit|limit reached|sold out|0\s*left|maxed/i.test(ch);
 
           if (ct && (b || s)) {
@@ -368,17 +412,17 @@
             const pr = db[ct][nm] || {};
             db[ct][nm] = { b: b || pr.b || 0, s: s || pr.s || 0, t: /price down/i.test(ch) ? 'd' : (/price up/i.test(ch) ? 'u' : (pr.t || '')), ts: now };
           }
-                    if (leftMatch || maxedMatch) {
+          if (leftMatch || maxedMatch) {
             const remToday = leftMatch ? +leftMatch[1] : 0;
-            const boughtToday = Math.max(0, DAILY_CAP - remToday);
-            dy.quota[nm] = { city: ORIGIN_MAP[nm] || ct, b: boughtToday, left: remToday, ts: now, src: 'market' };
+            const prevB = dy.quota[nm]?.b || 0;
+            const boughtToday = Math.max(prevB, Math.max(0, DAILY_CAP - remToday));
+            dy.quota[nm] = { city: ORIGIN_MAP[nm] || ct, b: boughtToday, left: Math.max(0, DAILY_CAP - boughtToday), ts: now, src: 'market' };
           }
           if (h > 0 && !mh.some(x => x.n === nm)) {
             mh.push({ n: nm, q: h, c: !!R.find(x => x[0] === nm)?.[3] });
           }
         }
       });
-
             if (mh.length) held = mh;
       else if ((youHave && +youHave[1] === 0) || /HELD[\s\S]{0,15}?\b0\b/i.test(txt)) held = [];
     }
@@ -404,24 +448,28 @@
     const mCity = ['Greyhaven','Saltmarsh Harbour','Ironford','Bellmere Spa','Kestrel Crossing'].find(ct => new RegExp(ct + '\\s+market', 'i').test(txt));
     if (mCity && /left to buy today|MADE HERE|WANTED HERE/i.test(txt)) {
       const cItems = db[mCity] || {};
-      const madeArr = (CITY_ITEMS.find(x => x[0] === mCity)?.[1] || []);
-      const madeNotes = madeArr.map(it => {
-        const bVal = cItems[it]?.b || 0;
-        const shortNm = it.replace(/^(?:Greyhaven|Counterfeit|Unregistered|Duty-free|Unlicensed)\s+/i, '');
-        return bVal > 0 ? shortNm + ' Buy £' + bVal.toLocaleString('en-GB') : '';
-      }).filter(Boolean);
-      const summary = madeNotes.length ? ' · ' + madeNotes.join(' | ') : '';
+            const shortIt = s => s.replace(/^(?:Greyhaven|Refurbished|Counterfeit|Smoked|Machine|Unregistered|Bellmere|Duty-free|Unlicensed)\s+/i, '');
+      const madeArr = (CITY_ITEMS.find(x => x.c === mCity)?.items) || [];
+      const madeNotes = madeArr.filter(it => cItems[it]?.b > 0).map(it => shortIt(it) + ' £' + cItems[it].b.toLocaleString('en-GB'));
+      const summary = madeNotes.length ? ' · Buy ' + madeNotes.join(', ') : '';
       const msg = getWho() + ' visited ' + mCity + summary;
       const lastPush = JSON.parse(localStorage.getItem('lastPush66') || '{}');
-      if (lastPush.msg !== msg || Date.now() - (lastPush.ts || 0) > 1800000) {
+      if (lastPush.msg !== msg || Date.now() - (lastPush.ts || 0) > 120000) {
         localStorage.setItem('lastPush66', JSON.stringify({ msg, ts: Date.now() }));
         cloudSync(msg);
+      }
+      const wantNotes = Object.keys(cItems).filter(it => !madeArr.includes(it) && cItems[it]?.s > 0).sort((a, b) => cItems[b].s - cItems[a].s).map(it => shortIt(it) + ' £' + cItems[it].s.toLocaleString('en-GB'));
+      if (wantNotes.length) {
+        const sMsg = getWho() + ' scouted ' + mCity + ' · Sell ' + wantNotes.join(', ');
+        const lastScout = JSON.parse(localStorage.getItem('lastScout66') || '{}');
+        if (lastScout.msg !== sMsg || Date.now() - (lastScout.ts || 0) > 120000) {
+          localStorage.setItem('lastScout66', JSON.stringify({ msg: sMsg, ts: Date.now() }));
+          cloudSync(sMsg);
+        }
+      }
       } else {
         cloudSync('');
       }
-    } else {
-      cloudSync('');
-    }
           return hits;
   }
   function mergeShareCode(raw) {
@@ -689,7 +737,15 @@
         const leftQty = Math.max(0, DAILY_CAP - boughtQty);
         const unitMargin = bestMarginForItem(db, rt, it);
         const remProfit = leftQty * unitMargin;
-        const row = el('div', 'display:flex;justify-content:space-between;align-items:center;margin:2px 0;gap:4px;padding-left:6px;');
+                const row = el('div', 'display:flex;justify-content:space-between;align-items:center;margin:2px 0;gap:4px;padding-left:6px;cursor:pointer;');
+        row.onclick = () => {
+          const dNow = loadDaily();
+          const curB = dNow.quota[it]?.b || 0;
+          const nextB = curB >= DAILY_CAP ? 0 : DAILY_CAP;
+          dNow.quota[it] = { city: ORIGIN_MAP[it] || cName, b: nextB, left: Math.max(0, DAILY_CAP - nextB), ts: Date.now(), src: 'manual' };
+          saveDaily(dNow);
+          render();
+        };
         row.appendChild(el('span', 'color:' + (leftQty === 0 ? '#94a3b8' : '#e2e8f0') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;', it + ' (' + boughtQty + '/' + DAILY_CAP + ')'));
         let badgeTxt = '', badgeStyle = '';
         if (leftQty === 0) {
@@ -835,21 +891,36 @@
       return { s: -999999, el: card };
     }).sort((a, b) => b.s - a.s).map(x => x.el));
   }
-    const who = getWho();
-    const partner = who === 'Makisaur' ? 'Foxysaur' : 'Makisaur';
-        const allFeed = JSON.parse(localStorage.getItem('feed66') || '[]');
+        const rawWho = getWho();
+    const isFoxyMe = /foxy/i.test(rawWho);
+    const meLabel = isFoxyMe ? 'Foxysaur' : 'Makisaur';
+    const partner = isFoxyMe ? 'Makisaur' : 'Foxysaur';
+    const allFeed = JSON.parse(localStorage.getItem('feed66') || '[]');
     const seenFeed = {};
     const partnerLogs = allFeed.filter(x => {
-      if (!x || x.who !== partner || !x.msg || seenFeed[x.msg]) return false;
-      seenFeed[x.msg] = true;
-      return true;
-    }).slice(0, 3);
+      if (!x || !x.msg) return false;
+      const entryIsFoxy = /foxy/i.test(x.who || '') || /foxy/i.test(x.msg);
+      if (entryIsFoxy === isFoxyMe) return false;
+      const dedupeKey = x.msg.split(' · ')[0];
+      if (seenFeed[dedupeKey]) return false;
+      seenFeed[dedupeKey] = true;
+            return !x.ts || (Date.now() - x.ts) < 24 * 3600000;
+    }).slice(0, 6);
 
-    const syncBox = el('div', 'background:rgba(15,23,42,0.85);border:1px solid #334155;border-radius:8px;padding:7px 8px;margin-top:6px;');
-    const syncHdr = el('div', 'display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;');
-    syncHdr.appendChild(el('span', 'color:#a78bfa;font-weight:700;font-size:11px;', '☁️ Co-op Sync · Watching ' + partner));
+        if (!document.getElementById('st-coop-anim')) {
+      const stAnim = document.createElement('style');
+      stAnim.id = 'st-coop-anim';
+      stAnim.textContent = '@keyframes stPulse{0%,100%{opacity:1;transform:scale(1);box-shadow:0 0 6px #38bdf8}50%{opacity:.45;transform:scale(.82);box-shadow:0 0 12px #c084fc}}@keyframes stIconGlow{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5px)}}';
+      document.head.appendChild(stAnim);
+    }
+    const syncBox = el('div', 'background:rgba(15,23,42,0.85);border:1px solid rgba(139,92,246,0.45);border-radius:8px;padding:7px 9px;margin-top:8px;');
+    const syncHdr = el('div', 'display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;');
+    const titleWrap = el('span', 'color:#c4b5fd;font-weight:700;font-size:11px;display:flex;align-items:center;gap:6px;');
+    const liveDot = el('span', 'width:7px;height:7px;border-radius:50%;background:#38bdf8;display:inline-block;animation:stPulse 2.2s infinite ease-in-out;flex-shrink:0;');
+    titleWrap.append(liveDot, 'Co-op Sync · Watching ' + partner);
+    syncHdr.appendChild(titleWrap);
 
-    const povBtn = el('span', 'background:#312e81;color:#c7d2fe;border:1px solid #6366f1;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;cursor:pointer;', 'POV: ' + who + ' ⇄');
+        const povBtn = el('span', 'background:#312e81;color:#c7d2fe;border:1px solid #6366f1;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;cursor:pointer;', 'POV: ' + meLabel + ' ⇄');
     povBtn.onclick = (e) => {
       e.stopPropagation();
       localStorage.setItem('who66', partner);
@@ -858,13 +929,31 @@
     syncHdr.appendChild(povBtn);
     syncBox.appendChild(syncHdr);
 
+        const coopNeonIcon = (isSell) => {
+      const clr = isSell ? '#38bdf8' : '#c084fc';
+      const glow = isSell ? 'rgba(56,189,248,0.95)' : 'rgba(192,132,252,0.95)';
+      const paths = isSell
+        ? ['M2 7h20v10H2z', 'M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z', 'M6 12h.01', 'M18 12h.01']
+        : ['M21 8l-9-4-9 4v8l9 4 9-4V8z', 'M3.3 8.2L12 12l8.7-3.8', 'M12 12v8'];
+      const wrap = el('span', 'display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;flex-shrink:0;margin-right:5px;');
+      wrap.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" style="fill:none;stroke:' + clr + ';stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 4px ' + glow + ');">' + paths.map(d => '<path d="' + d + '"/>').join('') + '</svg>';
+      return wrap;
+    };
+
     if (partnerLogs.length) {
       partnerLogs.forEach(item => {
+        const isSell = /scouted|Sell £/i.test(item.msg);
+        const barClr = isSell ? '#38bdf8' : '#c084fc';
+        const txtClr = isSell ? '#bae6fd' : '#e9d5ff';
         const mins = Math.max(0, Math.floor((Date.now() - (item.ts || 0)) / 60000));
         const agoTxt = mins < 60 ? mins + 'm ago' : Math.floor(mins / 60) + 'h ago';
-        const row = el('div', 'display:flex;justify-content:space-between;font-size:10px;color:#d1d5db;padding:2px 0;');
-        row.appendChild(el('span', '', '• ' + item.msg));
-        row.appendChild(el('span', 'color:#9ca3af;', agoTxt));
+                const row = el('div', 'display:flex;justify-content:space-between;align-items:flex-start;gap:6px;font-size:10px;color:' + txtClr + ';padding:3px 0 3px 6px;margin:3px 0;border-left:2px solid ' + barClr + ';line-height:1.35;');
+        const leftWrap = el('span', 'display:flex;align-items:flex-start;min-width:0;flex:1;');
+                const dispMsg = item.msg.replace(/^(?:Makisaur|Maki|FoxySlayer|Foxysaur)\s+(?:visited|scouted)\s+/i, '').replace(/Saltmarsh Harbour/gi, 'Saltmarsh').replace(/Kestrel Crossing/gi, 'Kestrel').replace(/Bellmere Spa/gi, 'Bellmere');
+        leftWrap.appendChild(coopNeonIcon(isSell));
+        leftWrap.appendChild(el('span', 'white-space:normal;word-break:break-word;', dispMsg));
+        row.appendChild(leftWrap);
+        row.appendChild(el('span', 'color:#9ca3af;flex-shrink:0;font-size:9px;', agoTxt));
         syncBox.appendChild(row);
       });
     } else {
@@ -880,9 +969,29 @@
   cyberCat.innerHTML = '<svg viewBox="0 0 44 32" width="38" height="28" style="overflow:visible;animation:stCatStep 0.36s ease-in-out infinite;filter:drop-shadow(0 0 4px rgba(56,189,248,0.9)) drop-shadow(0 0 6px rgba(192,132,252,0.55));"><defs><linearGradient id="stCatGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="55%" stop-color="#67e8f9"/><stop offset="100%" stop-color="#c084fc"/></linearGradient></defs><g style="transform-origin:11px 16px;animation:stTailWag 0.6s ease-in-out infinite;"><path d="M11 16 C6 15 4 10 5 6 C5.5 4 7.5 4 7.5 6 C7.5 9 9 12 12 13" fill="rgba(15,23,42,0.55)" stroke="url(#stCatGrad)" stroke-width="1.7" stroke-linecap="round"/></g><path d="M14 21 L12 25 L10 26" fill="none" stroke="#a855f7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="transform-origin:14px 21px;animation:stLegB 0.36s ease-in-out infinite;"/><path d="M25 21 L27 25 L29 25.5" fill="none" stroke="#a855f7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="transform-origin:25px 21px;animation:stLegA 0.36s ease-in-out infinite;"/><path d="M11 16 C11 13 15 12 21 13 C23 10 25 9 26 6 L28 9.5 C29.5 9 30.5 8 31.5 6.5 L32 10.5 C34 12 34.5 15 32.5 17 C31 18.5 28.5 18.5 27 18 C25 20.5 20 21.5 15 20.5 C12.5 20 11 18 11 16 Z" fill="rgba(15,23,42,0.62)" stroke="url(#stCatGrad)" stroke-width="1.7" stroke-linejoin="round"/><circle cx="30.5" cy="13.5" r="1.2" fill="#38bdf8"/><circle cx="27.5" cy="14" r="1" fill="#67e8f9"/><path d="M17 15 Q19 16.5 21 15" fill="none" stroke="#38bdf8" stroke-width="1.2" stroke-linecap="round"/><path d="M16 20.5 L15 25.5 L17.5 26" fill="none" stroke="url(#stCatGrad)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="transform-origin:16px 20.5px;animation:stLegA 0.36s ease-in-out infinite;"/><path d="M26 19.5 L29 23.5 L31.5 24" fill="none" stroke="url(#stCatGrad)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="transform-origin:26px 19.5px;animation:stLegB 0.36s ease-in-out infinite;"/></svg>';
   catTrack.append(scratchPost, cyberOrb, cyberCat);
   flareWrap.appendChild(catTrack);
-  const ftr = el('div', 'margin-top:6px;padding-top:5px;border-top:1px solid #374151;display:flex;justify-content:space-between;font-size:10px;color:#9ca3af;');
-    ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v10.6'));
+        const ftr = el('div', 'margin-top:6px;padding-top:5px;border-top:1px solid #374151;display:flex;justify-content:space-between;font-size:10px;color:#9ca3af;');
+    ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v10.9'));
   p.append(ftr);
+
+  let fastTmr66 = null;
+  const triggerFastScan66 = () => {
+    clearTimeout(fastTmr66);
+    fastTmr66 = setTimeout(() => { if (p.style.display === 'block') render(); else scan(); }, 300);
+  };
+  window.addEventListener('scroll', triggerFastScan66, { passive: true });
+  document.addEventListener('click', (ev) => {
+    if (!ev.target || !ev.target.closest('#st-w')) triggerFastScan66();
+  }, { passive: true });
+  if (document.body && typeof MutationObserver === 'function') {
+    new MutationObserver((muts) => {
+      for (let i = 0; i < muts.length; i++) {
+        if (!muts[i].target || !muts[i].target.closest || !muts[i].target.closest('#st-w')) {
+          triggerFastScan66();
+          break;
+        }
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  }
   setTimeout(scan, 1000);
   setInterval(() => { if (p.style.display === 'block') render(); else scan(); }, 2500);
 })();
