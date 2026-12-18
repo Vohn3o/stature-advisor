@@ -1,12 +1,12 @@
 // ==UserScript==
 // @name         STATURE Price & Route Advisor
 // @namespace    makithegreat3o
-// @version      10.2
+// @version      10.5
 // @description  Android-fit Trade Log, Exact UTC Profit, Auto-Timers & Co-op Cloud Sync
 // @author       makithegreat3o
 // @include      *playstature.com*
-// @updateURL    https://githubusercontent.com/Vohn3o/stature-advisor/main/stature-advisor.user.js
-// @downloadURL  https://githubusercontent.com/Vohn3o/stature-advisor/main/stature-advisor.user.js
+// @updateURL    https://raw.githubusercontent.com/Vohn3o/stature-advisor/main/stature-advisor.user.js
+// @downloadURL  https://raw.githubusercontent.com/Vohn3o/stature-advisor/main/stature-advisor.user.js
 // @run-at       document-end
 // @grant        GM_xmlhttpRequest
 // @connect      api.jsonbin.io
