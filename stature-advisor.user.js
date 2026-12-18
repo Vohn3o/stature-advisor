@@ -5,8 +5,8 @@
 // @description  Android-fit Trade Log, Exact UTC Profit, Auto-Timers & Co-op Cloud Sync
 // @author       makithegreat3o
 // @include      *playstature.com*
-// @updateURL    https://githubusercontent.com/Vohn3o/stature-advisor/main/stature-advisor.user.js
-// @downloadURL  https://githubusercontent.com/Vohn3o/stature-advisor/main/stature-advisor.user.js
+// @updateURL    https://raw.githubusercontent.com/Vohn3o/stature-advisor/main/stature-advisor.user.js
+// @downloadURL  https://raw.githubusercontent.com/Vohn3o/stature-advisor/main/stature-advisor.user.js
 // @run-at       document-end
 // @grant        GM_xmlhttpRequest
 // @connect      api.jsonbin.io
@@ -391,9 +391,19 @@
     if ((youHave && +youHave[1] === 0) || /Cargo\s*hold[^\d]{0,20}0\b/i.test(txt)) held = [];
     saveDaily(dy);
     localStorage.setItem('sh66', JSON.stringify(held)); localStorage.setItem('st66', JSON.stringify(db)); localStorage.setItem('rt66', JSON.stringify(rt)); updBtn();
-        const mCity = ['Greyhaven','Saltmarsh Harbour','Ironford','Bellmere Spa','Kestrel Crossing'].find(ct => new RegExp(ct + '\\s+market', 'i').test(txt));
+            const mCity = ['Greyhaven','Saltmarsh Harbour','Ironford','Bellmere Spa','Kestrel Crossing'].find(ct => new RegExp(ct + '\\s+market', 'i').test(txt));
     if (mCity && /left to buy today|MADE HERE|WANTED HERE/i.test(txt)) {
-      cloudSync(getWho() + ' scouted ' + mCity + ' prices');
+      const cItems = db[mCity] || {};
+      const topIt = Object.keys(cItems).sort((a, b) => (cItems[b].s || 0) - (cItems[a].s || 0))[0];
+      const topNote = topIt && cItems[topIt].s ? ' · ' + topIt.split(' ').pop() + ' Sell £' + cItems[topIt].s.toLocaleString('en-GB') : '';
+      const msg = getWho() + ' scouted ' + mCity + topNote;
+      const lastPush = JSON.parse(localStorage.getItem('lastPush66') || '{}');
+      if (lastPush.msg !== msg || Date.now() - (lastPush.ts || 0) > 120000) {
+        localStorage.setItem('lastPush66', JSON.stringify({ msg, ts: Date.now() }));
+        cloudSync(msg);
+      } else {
+        cloudSync('');
+      }
     } else {
       cloudSync('');
     }
@@ -848,7 +858,7 @@
     }
     p.appendChild(syncBox);
   const ftr = el('div', 'margin-top:6px;padding-top:5px;border-top:1px solid #374151;display:flex;justify-content:space-between;font-size:10px;color:#9ca3af;');
-  ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v10.2'));
+  ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v10.3'));
   p.append(ftr);
   setTimeout(scan, 1000);
   setInterval(() => { if (p.style.display === 'block') render(); else scan(); }, 2500);
