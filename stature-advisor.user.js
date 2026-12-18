@@ -1,14 +1,15 @@
 // ==UserScript==
 // @name         STATURE Price & Route Advisor
 // @namespace    makithegreat3o
-// @version      10.0
-// @description  Android-fit Trade Log, Market, Quick-Jump Timers (+College & Crew Job), Street Racing, Daily Profit, City 100-Limit Quota & Smart 2P Merge
+// @version      10.2
+// @description  Android-fit Trade Log, Exact UTC Profit, Auto-Timers & Co-op Cloud Sync
 // @author       makithegreat3o
 // @include      *playstature.com*
-// @updateURL    YOUR_RAW_GITHUB_GIST_URL_HERE
-// @downloadURL  YOUR_RAW_GITHUB_GIST_URL_HERE
+// @updateURL    https://githubusercontent.com
+// @downloadURL  https://githubusercontent.com
 // @run-at       document-end
-// @grant        none
+// @grant        GM_xmlhttpRequest
+// @connect      api.jsonbin.io
 // ==/UserScript==
 
 (function() {
@@ -57,17 +58,17 @@
     return c.textContent || '';
   };
 
-  function loadDaily() {
+    function loadDaily() {
     const today = utcDay();
     try {
       const d = JSON.parse(localStorage.getItem('dy66') || '{}');
-      if (d.day === today && d.ver === 100) return { ver: 100, day: today, profit: +d.profit || 0, quota: d.quota || {}, seen: d.seen || {}, openLots: d.openLots || {} };
+      if (d.day === today && d.ver === 102) return { ver: 102, day: today, profit: +d.profit || 0, quota: d.quota || {}, seen: d.seen || {}, openLots: d.openLots || {} };
     } catch (_) {}
-    return { ver: 100, day: today, profit: 0, quota: {}, seen: {}, openLots: {} };
+    return { ver: 102, day: today, profit: 0, quota: {}, seen: {}, openLots: {} };
   }
 
   function saveDaily(d) {
-    d.ver = 100;
+    d.ver = 102;
     d.day = utcDay();
     const keys = Object.keys(d.seen);
     if (keys.length > 400) {
@@ -76,6 +77,101 @@
       d.seen = trimmed;
     }
     localStorage.setItem('dy66', JSON.stringify(d));
+  }
+      const BIN_ID = '6b24ef901b791d55a1fc5dab';
+  const MASTER_KEY = '$2a$10$KV1OTzbDDsmHBayJXcsKN.cNzaN0B28D41U9QobyWKlPGMIClXngC';
+    const BIN_URL = ['https:', '', 'api.jsonbin.io', 'v3', 'b', BIN_ID].join('/');
+
+  function getWho() {
+    return localStorage.getItem('who66') || 'Maki';
+  }
+
+  function mergeCloudData(remote) {
+    if (!remote || typeof remote !== 'object') return;
+    const localSt = JSON.parse(localStorage.getItem('st66') || '{}');
+    const localRt = JSON.parse(localStorage.getItem('rt66') || '{}');
+    let changed = false;
+
+    if (remote.st && typeof remote.st === 'object') {
+      Object.keys(remote.st).forEach(city => {
+        localSt[city] = localSt[city] || {};
+        Object.keys(remote.st[city] || {}).forEach(item => {
+          const rRec = remote.st[city][item];
+          const lRec = localSt[city][item];
+          if (rRec && (!lRec || (rRec.ts || 0) > (lRec.ts || 0))) {
+            localSt[city][item] = rRec;
+            changed = true;
+          }
+        });
+      });
+    }
+
+    if (remote.rt && typeof remote.rt === 'object') {
+      Object.keys(remote.rt).forEach(rk => {
+        if (rk === '_open') return;
+        const rRun = remote.rt[rk];
+        const lRun = localRt[rk];
+        const rTs = Math.max(rRun?.bms || 0, rRun?.sms || 0);
+        const lTs = Math.max(lRun?.bms || 0, lRun?.sms || 0);
+        if (rRun && (!lRun || rTs > lTs)) {
+          localRt[rk] = rRun;
+          changed = true;
+        }
+      });
+    }
+
+    if (Array.isArray(remote.feed)) {
+      localStorage.setItem('feed66', JSON.stringify(remote.feed.slice(0, 20)));
+    }
+
+    if (changed) {
+      localStorage.setItem('st66', JSON.stringify(localSt));
+      localStorage.setItem('rt66', JSON.stringify(localRt));
+    }
+  }
+
+  let lastSyncMs = 0;
+  function cloudSync(pushSummary) {
+    if (!BIN_ID || BIN_ID.indexOf('PASTE_') === 0 || typeof GM_xmlhttpRequest !== 'function') return;
+    const now = Date.now();
+    if (!pushSummary && now - lastSyncMs < 25000) return;
+    lastSyncMs = now;
+
+    GM_xmlhttpRequest({
+      method: 'GET',
+      url: BIN_URL + '/latest',
+      headers: { 'X-Master-Key': MASTER_KEY },
+      onload: function (res) {
+        try {
+          const parsed = JSON.parse(res.responseText || '{}');
+          const rec = parsed.record || { st: {}, rt: {}, feed: [] };
+          mergeCloudData(rec);
+
+          if (pushSummary) {
+            const who = getWho();
+            const mergedSt = JSON.parse(localStorage.getItem('st66') || '{}');
+            const mergedRt = JSON.parse(localStorage.getItem('rt66') || '{}');
+            delete mergedRt._open;
+            const feed = Array.isArray(rec.feed) ? rec.feed : [];
+            feed.unshift({ who: who, msg: pushSummary, ts: now });
+
+            GM_xmlhttpRequest({
+              method: 'PUT',
+              url: BIN_URL,
+              headers: {
+                'Content-Type': 'application/json',
+                'X-Master-Key': MASTER_KEY
+              },
+              data: JSON.stringify({
+                st: mergedSt,
+                rt: mergedRt,
+                feed: feed.slice(0, 20)
+              })
+            });
+          }
+        } catch (_) {}
+      }
+    });
   }
 
   function goPage(url, kw) {
@@ -94,19 +190,21 @@
       else if (!/left/i.test(txt)) delete tm.scav;
     }
 
-    const cr = txt.match(/Workbenches[\s\S]{0,80}?([A-Za-z][A-Za-z ]+?)\s*(?:(\d+)\s*h\s*)?(?:(\d+)\s*m\s*)?(?:(\d+)\s*s\s*)?left/i);
-    if (cr && durMs(0, cr[2], cr[3], cr[4]) > 0) tm.craft = { lbl: '🔨 ' + cr[1].trim(), end: now + durMs(0, cr[2], cr[3], cr[4]), act: 'COLLECT!', url: path.includes('craft') || path.includes('work') ? path : '/crafting', kw: 'Crafting|Workshop' };
-    else if (/Workbenches|Crafting mastery/i.test(txt) && !/left/i.test(txt)) delete tm.craft;
+        const workSec = txt.match(/Workbenches[\s\S]{0,450}/i)?.[0] || '';
+    const cr = workSec.match(/(\d+\s*[×x]\s*[^\n\r]+?)\s*(?:(\d+)\s*h\s*)?(?:(\d+)\s*m\s*)?(?:(\d+)\s*s\s*)?left\s*[·•]\s*\+[\d,]+\s*XP/i);
+    if (cr && durMs(0, cr[2], cr[3], cr[4]) > 0) tm.craft = { lbl: '🔨 ' + cr[1].trim(), end: now + durMs(0, cr[2], cr[3], cr[4]), act: 'FORGED!', url: path || '/workshop' };
+    else if (/Workbenches|Crafting mas/i.test(txt) && !/\bleft\s*[·•]\s*\+[\d,]+\s*XP/i.test(workSec) && tm.craft) tm.craft.end = now;
 
     const pt = txt.match(/Train in\s*(?:(\d+)\s*h\s*)?(?:(\d+)\s*m\s*)?(?:(\d+)\s*s)?/i);
     if (pt && durMs(0, pt[1], pt[2], pt[3]) > 0) tm.pet = { lbl: '🐦 Pet Train', end: now + durMs(0, pt[1], pt[2], pt[3]), act: 'TRAIN!', url: path.includes('pet') || path.includes('kennel') || path.includes('companion') ? path : '/pets', kw: 'Kennel|Pets|Companion' };
     else if (/The kennel|Racing Pigeon|Rename or rehome/i.test(txt) && /Ready to train|Start training/i.test(txt)) delete tm.pet;
 
-    const ch = txt.match(/Lab benches[\s\S]{0,80}?(\d+\s*[×x]\s*[A-Za-z ]+?)\s*(?:(\d+)\s*h\s*)?(?:(\d+)\s*m\s*)?(?:(\d+)\s*s\s*)?left/i);
-    if (ch && durMs(0, ch[2], ch[3], ch[4]) > 0) tm.chem = { lbl: '⚗️ ' + ch[1].trim(), end: now + durMs(0, ch[2], ch[3], ch[4]), act: 'COLLECT!', url: path.includes('apoth') || path.includes('chem') ? path : '/apothecary', kw: 'Apothecary|Chemistry' };
-    else if (/CHEMISTRY LEVEL/i.test(txt) && !/left/i.test(txt)) delete tm.chem;
+        const labSec = txt.match(/Lab benches[\s\S]{0,450}/i)?.[0] || '';
+    const ch = labSec.match(/(\d+\s*[×x]\s*[^\n\r]+?)\s*(?:(\d+)\s*h\s*)?(?:(\d+)\s*m\s*)?(?:(\d+)\s*s\s*)?left\s*[·•]\s*\+[\d,]+\s*XP/i);
+    if (ch && durMs(0, ch[2], ch[3], ch[4]) > 0) tm.chem = { lbl: '⚗️ ' + ch[1].trim(), end: now + durMs(0, ch[2], ch[3], ch[4]), act: 'BREWED!', url: path || '/apothecary' };
+    else if (/Lab benches|CHEMISTRY LEVEL/i.test(txt) && !/\bleft\s*[·•]\s*\+[\d,]+\s*XP/i.test(labSec) && tm.chem) tm.chem.end = now;
 
-            // College / Learning course timer
+              // College / Learning course timer
     const passMatch = txt.match(/(?:passes|completes)\s+in\s*(?:(\d+)\s*d\s*)?(?:(\d+)\s*h\s*)?(?:(\d+)\s*m\s*)?(?:(\d+)\s*s)?/i);
     const eduUrl = (path.includes('college') || path.includes('edu')) ? path : '/college';
     if (passMatch && durMs(passMatch[1], passMatch[2], passMatch[3], passMatch[4]) > 0) {
@@ -154,77 +252,91 @@
     const youHave = txt.match(/You have\s+(\d+)\s+units/i);
         if ((youHave && +youHave[1] === 0) || /CARGO HOLD\s*0\b/i.test(txt)) held = [];
 
-    txt.split(/(?=(?:Bought|Sold)\s+\d+)/i).forEach((seg, idx) => {
-                  const m = seg.match(/^(Bought|Sold)\s+(\d+)\s*[^\w\s]\s*(Greyhaven Textiles|Refurbished Electronics|Smoked Fish|Machine Parts|Bellmere Wine|Duty-free Tobacco|Unregistered Gun Parts|Unlicensed Pharmaceuticals|Counterfeit Watches)\s+in\s+(Greyhaven|Saltmarsh Harbour|Ironford|Bellmere Spa|Kestrel Crossing)[\s\S]{0,110}?£([\d,]+)(?:[\s\S]{0,50}?profit\s*£([\d,]+))?/i);
+        txt.split(/(?=(?:Bought|Sold|Customs seized)\s+\d+)/i).forEach((seg, idx) => {
+      const m = seg.match(/^(Bought|Sold)\s+(\d+)\s*[^\w\s]\s*(Greyhaven Textiles|Refurbished Electronics|Smoked Fish|Machine Parts|Bellmere Wine|Duty-free Tobacco|Unregistered Gun Parts|Unlicensed Pharmaceuticals|Counterfeit Watches)\s+in\s+(Greyhaven|Saltmarsh Harbour|Ironford|Bellmere Spa|Kestrel Crossing)[\s\S]{0,110}?£([\d,]+)(?:[\s\S]{0,50}?profit\s*£(-?[\d,]+))?/i);
       if (m) {
         hits++;
         const act = m[1].toLowerCase(), q = +m[2], it = m[3], ct = m[4].toLowerCase().replace(/\b\w/g, x => x.toUpperCase());
         const tot = +m[5].replace(/,/g, ''), expProfit = m[6] ? +m[6].replace(/,/g, '') : null, u = q ? Math.round(tot / q) : 0, parsed = parseAgo(seg);
         if (u > 0) logs.push({ act, q, it, ct, u, tot, expProfit, ts: parsed || now, idx });
+        return;
+      }
+      const sz = seg.match(/^Customs seized\s+(\d+)\s*[^\w\s]\s*(Greyhaven Textiles|Refurbished Electronics|Smoked Fish|Machine Parts|Bellmere Wine|Duty-free Tobacco|Unregistered Gun Parts|Unlicensed Pharmaceuticals|Counterfeit Watches)[\s\S]{0,110}?lost\s*£([\d,]+)/i);
+      if (sz) {
+        hits++;
+        const q = +sz[1], it = sz[2], tot = +sz[3].replace(/,/g, ''), parsed = parseAgo(seg);
+        logs.push({ act: 'seized', q, it, ct: '', u: 0, tot, expProfit: null, ts: parsed || now, idx });
       }
     });
 
     if (logs.length) {
       const open = {};
+      const utcStart = Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), new Date(now).getUTCDate());
+      let todayProfitCalc = 0;
+      let hasTodayProfitRow = false;
+      const logSums = {};
+
       [...logs].reverse().forEach(e => {
-        if (e.act === 'bought') open[e.it] = e;
-        else if (e.act === 'sold') {
+        if (e.act === 'bought') {
+          open[e.it] = { ...e };
+          if (e.ts >= utcStart && ORIGIN_MAP[e.it] === e.ct) {
+            logSums[e.it] = (logSums[e.it] || 0) + e.q;
+          }
+        } else if (e.act === 'seized') {
+          if (open[e.it]) {
+            open[e.it].q -= e.q;
+            if (open[e.it].q <= 0) delete open[e.it];
+          }
+        } else if (e.act === 'sold') {
           const b = open[e.it];
           if (b) {
             const k = e.it + '|' + b.ct + '|' + e.ct;
             rt[k] = { b: b.u, s: e.u, bms: b.ts, sms: e.ts };
-            delete open[e.it];
+            b.q -= e.q;
+            if (b.q <= 0) delete open[e.it];
+          }
+          if (e.ts >= utcStart) {
+            hasTodayProfitRow = true;
+            if (typeof e.expProfit === 'number' && !isNaN(e.expProfit)) {
+              todayProfitCalc += e.expProfit;
+            } else {
+              const fallbackBuy = b?.u || rt._open?.[e.it + '|' + e.ct]?.b || Object.values(db).map(o => o?.[e.it]?.b || 0).find(v => v > 0) || e.u;
+              todayProfitCalc += (e.tot - (e.q * fallbackBuy));
+            }
           }
         }
-
-                const isTodayLog = new Date(e.ts).toISOString().slice(0, 10) === dy.day;
-        const sig = dy.day + '|' + e.act + '|' + e.q + '|' + e.it + '|' + e.ct + '|' + e.tot;
-        const lastLoggedTs = dy.seen[sig] || 0;
-
-        if (isTodayLog && Math.abs(e.ts - lastLoggedTs) > 1500000) {
-          dy.seen[sig] = e.ts;
-          if (e.act === 'bought') {
-            dy.openLots[e.it] = dy.openLots[e.it] || [];
-            dy.openLots[e.it].push({ q: e.q, u: e.u });
-                       if (!dy.quota[e.it] || dy.quota[e.it].src !== 'market') {
-              const prevB = dy.quota[e.it]?.b || 0;
-              const newB = Math.min(DAILY_CAP, prevB + e.q);
-              dy.quota[e.it] = { city: ORIGIN_MAP[e.it] || e.ct, b: newB, left: Math.max(0, DAILY_CAP - newB), ts: now, src: 'log' };
-            }
-                      } else if (e.act === 'sold') {
-            if (typeof e.expProfit === 'number' && !isNaN(e.expProfit)) {
-              dy.profit += e.expProfit;
-            } else {
-              let rem = e.q, costBasis = 0;
-              const lots = dy.openLots[e.it] || [];
-              while (rem > 0 && lots.length) {
-                const lot = lots[0];
-                const take = Math.min(rem, lot.q);
-                costBasis += take * lot.u;
-                lot.q -= take;
-                rem -= take;
-                if (lot.q <= 0) lots.shift();
-              }
-              if (rem > 0) {
-                const fallbackBuy = rt._open?.[e.it + '|' + e.ct]?.b || Object.values(db).map(o => o?.[e.it]?.b || 0).find(v => v > 0) || e.u;
-                costBasis += rem * fallbackBuy;
-              }
-              dy.profit += (e.tot - costBasis);
-            }
-          }
-            }
       });
-            rt._open = {};
+
+      if (/Trade log/i.test(txt) && (hasTodayProfitRow || logs.some(x => x.ts < utcStart))) {
+        dy.profit = todayProfitCalc;
+      }
+
+      if (/Trade log/i.test(txt)) {
+        ITEMS.forEach(nm => {
+          const logB = Math.min(DAILY_CAP, logSums[nm] || 0);
+          const prevQ = dy.quota[nm];
+          if (!prevQ || prevQ.src !== 'market' || logB > prevQ.b) {
+            dy.quota[nm] = {
+              city: ORIGIN_MAP[nm],
+              b: logB,
+              left: Math.max(0, DAILY_CAP - logB),
+              ts: now,
+              src: prevQ?.src === 'market' && prevQ.b >= logB ? 'market' : 'log'
+            };
+          }
+        });
+      }
+
+      rt._open = {};
       Object.values(open).forEach(b => { rt._open[b.it + '|' + b.ct] = { b: b.u, bms: b.ts }; });
       const zeroCargo = (youHave && +youHave[1] === 0) || /CARGO HOLD[\s\n]*0\s*\//i.test(txt);
       if (zeroCargo) {
         held = [];
       } else {
-        const openVals = Object.values(open);
-        if (openVals.length) held = openVals.map(o => ({ n: o.it, q: o.q, c: !!R.find(x => x[0] === o.it)?.[3] }));
+        const openVals = Object.values(open).filter(o => o.q > 0);
+        held = openVals.map(o => ({ n: o.it, q: o.q, c: !!R.find(x => x[0] === o.it)?.[3] }));
       }
     }
-
         const isMarketPage = /(?:Greyhaven|Saltmarsh Harbour|Ironford|Bellmere Spa|Kestrel Crossing)\s+market/i.test(txt) || /left to buy today|Buyers here: bring some to sell/i.test(txt);
     if (isMarketPage) {
       const cm = txt.match(/(Greyhaven|Saltmarsh Harbour|Ironford|Bellmere Spa|Kestrel Crossing)(?:\s+market|\s+·|\s*\n)/i);
@@ -264,8 +376,8 @@
         }
       });
 
-      if (mh.length) held = mh;
-      else if (youHave && +youHave[1] === 0) held = [];
+            if (mh.length) held = mh;
+      else if ((youHave && +youHave[1] === 0) || /HELD[\s\S]{0,15}?\b0\b/i.test(txt)) held = [];
     }
     const cargoSec = txt.match(/Your cargo[\s\S]{0,300}/i);
     if (cargoSec) {
@@ -279,7 +391,13 @@
     if ((youHave && +youHave[1] === 0) || /Cargo\s*hold[^\d]{0,20}0\b/i.test(txt)) held = [];
     saveDaily(dy);
     localStorage.setItem('sh66', JSON.stringify(held)); localStorage.setItem('st66', JSON.stringify(db)); localStorage.setItem('rt66', JSON.stringify(rt)); updBtn();
-    return hits;
+        const mCity = ['Greyhaven','Saltmarsh Harbour','Ironford','Bellmere Spa','Kestrel Crossing'].find(ct => new RegExp(ct + '\\s+market', 'i').test(txt));
+    if (mCity && /left to buy today|MADE HERE|WANTED HERE/i.test(txt)) {
+      cloudSync(getWho() + ' scouted ' + mCity + ' prices');
+    } else {
+      cloudSync('');
+    }
+          return hits;
   }
   function mergeShareCode(raw) {
     const clean = raw.trim();
@@ -525,7 +643,7 @@
         const left = fmtLeft(v.end), r = el('div', 'display:flex;justify-content:space-between;align-items:center;' + (i > 0 ? 'border-top:1px solid rgba(0,0,0,0.35);padding-top:3px;margin-top:3px;' : '')), rm = el('span', 'color:#64748b;margin-left:6px;cursor:pointer;font-weight:bold;', '✕'), rtSpan = el('span');
         const jump = () => { if (v.url) goPage(v.url, v.kw); };
         const lbl = el('span', 'color:#e2e8f0;cursor:pointer;', v.lbl); lbl.onclick = jump;
-        const act = el('b', left ? 'color:#fbbf24;cursor:pointer;' : 'background:#059669;color:#fff;padding:1px 5px;border-radius:3px;cursor:pointer;', left ? '⏳ ' + left : '✅ ' + v.act);
+        const act = el('b', left ? 'color:#fbbf24;cursor:pointer;' : 'background:#059669;color:#fff;padding:1px 5px;border-radius:3px;cursor:pointer;', left ? '⏳ ' + left : '✅ ' + (v.act || (k === 'chem' ? 'BREWED!' : 'CLAIM!')));
         act.onclick = jump;
         rm.onclick = () => { const cur = JSON.parse(localStorage.getItem('tm66') || '{}'); delete cur[k]; localStorage.setItem('tm66', JSON.stringify(cur)); render(); updBtn(); };
         rtSpan.append(act, rm); r.append(lbl, rtSpan); tb.appendChild(r);
@@ -698,9 +816,39 @@
       return { s: -999999, el: card };
     }).sort((a, b) => b.s - a.s).map(x => x.el));
   }
+    const who = getWho();
+    const partner = who === 'Maki' ? 'FoxySlayer' : 'Maki';
+    const allFeed = JSON.parse(localStorage.getItem('feed66') || '[]');
+    const partnerLogs = allFeed.filter(x => x && x.who === partner).slice(0, 3);
 
+    const syncBox = el('div', 'background:rgba(15,23,42,0.85);border:1px solid #334155;border-radius:8px;padding:7px 8px;margin-top:6px;');
+    const syncHdr = el('div', 'display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;');
+    syncHdr.appendChild(el('span', 'color:#a78bfa;font-weight:700;font-size:11px;', '☁️ Co-op Sync · Watching ' + partner));
+
+    const povBtn = el('span', 'background:#312e81;color:#c7d2fe;border:1px solid #6366f1;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;cursor:pointer;', 'POV: ' + who + ' ⇄');
+    povBtn.onclick = (e) => {
+      e.stopPropagation();
+      localStorage.setItem('who66', partner);
+      render();
+    };
+    syncHdr.appendChild(povBtn);
+    syncBox.appendChild(syncHdr);
+
+    if (partnerLogs.length) {
+      partnerLogs.forEach(item => {
+        const mins = Math.max(0, Math.floor((Date.now() - (item.ts || 0)) / 60000));
+        const agoTxt = mins < 60 ? mins + 'm ago' : Math.floor(mins / 60) + 'h ago';
+        const row = el('div', 'display:flex;justify-content:space-between;font-size:10px;color:#d1d5db;padding:2px 0;');
+        row.appendChild(el('span', '', '• ' + item.msg));
+        row.appendChild(el('span', 'color:#9ca3af;', agoTxt));
+        syncBox.appendChild(row);
+      });
+    } else {
+      syncBox.appendChild(el('div', 'font-size:10px;color:#9ca3af;', 'No recent updates from ' + partner + ' yet'));
+    }
+    p.appendChild(syncBox);
   const ftr = el('div', 'margin-top:6px;padding-top:5px;border-top:1px solid #374151;display:flex;justify-content:space-between;font-size:10px;color:#9ca3af;');
-  ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v10.0'));
+  ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v10.2'));
   p.append(ftr);
   setTimeout(scan, 1000);
   setInterval(() => { if (p.style.display === 'block') render(); else scan(); }, 2500);
