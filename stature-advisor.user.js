@@ -5,8 +5,8 @@
 // @description  Android-fit Trade Log, Exact UTC Profit, Auto-Timers & Co-op Cloud Sync
 // @author       makithegreat3o
 // @include      *playstature.com*
-// @updateURL    https://githubusercontent.com
-// @downloadURL  https://githubusercontent.com
+// @updateURL    https://githubusercontent.com/Vohn3o/stature-advisor/main/stature-advisor.user.js
+// @downloadURL  https://githubusercontent.com/Vohn3o/stature-advisor/main/stature-advisor.user.js
 // @run-at       document-end
 // @grant        GM_xmlhttpRequest
 // @connect      api.jsonbin.io
