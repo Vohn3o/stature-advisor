@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         STATURE Price & Route Advisor
 // @namespace    makithegreat3o
-// @version      10.5
-// @description  Android-fit Trade Log, Exact UTC Profit, Auto-Timers & Co-op Cloud Sync
+// @version      10.6
+// @description  Android-fit Trade Log, Exact UTC Profit, MADE HERE Co-op Sync & Purchase Feed
 // @author       makithegreat3o
 // @include      *playstature.com*
 // @updateURL    https://raw.githubusercontent.com/Vohn3o/stature-advisor/main/stature-advisor.user.js
@@ -291,11 +291,13 @@
             const baseKey = 'B|' + e.it + '|' + e.q + '|' + e.tot + '|' + Math.round(e.ts / 3600000);
             seenPageCounts[baseKey] = (seenPageCounts[baseKey] || 0) + 1;
             const rowKey = baseKey + '#' + seenPageCounts[baseKey];
-            if (!dy.seen[rowKey]) {
+                        if (!dy.seen[rowKey]) {
               dy.seen[rowKey] = 1;
               const prevQ = dy.quota[e.it] || { city: e.ct, b: 0, left: DAILY_CAP, ts: now, src: 'log' };
               const nextB = Math.min(DAILY_CAP, (prevQ.b || 0) + e.q);
               dy.quota[e.it] = { city: e.ct, b: nextB, left: Math.max(0, DAILY_CAP - nextB), ts: now, src: prevQ.src || 'log' };
+              const shortBuy = e.it.replace(/^(?:Greyhaven|Counterfeit|Unregistered|Duty-free|Unlicensed)\s+/i, '');
+              localStorage.setItem('lastBuyMsg66', getWho() + ' bought ' + e.q + 'x ' + shortBuy + ' (' + nextB + '/100)');
             }
           }
         } else if (e.act === 'seized') {
@@ -392,14 +394,26 @@
     if ((youHave && +youHave[1] === 0) || /Cargo\s*hold[^\d]{0,20}0\b/i.test(txt)) held = [];
     saveDaily(dy);
     localStorage.setItem('sh66', JSON.stringify(held)); localStorage.setItem('st66', JSON.stringify(db)); localStorage.setItem('rt66', JSON.stringify(rt)); updBtn();
-            const mCity = ['Greyhaven','Saltmarsh Harbour','Ironford','Bellmere Spa','Kestrel Crossing'].find(ct => new RegExp(ct + '\\s+market', 'i').test(txt));
+                const pendingBuy = localStorage.getItem('lastBuyMsg66') || '';
+    if (pendingBuy) {
+      localStorage.removeItem('lastBuyMsg66');
+      cloudSync(pendingBuy);
+      return hits;
+    }
+
+    const mCity = ['Greyhaven','Saltmarsh Harbour','Ironford','Bellmere Spa','Kestrel Crossing'].find(ct => new RegExp(ct + '\\s+market', 'i').test(txt));
     if (mCity && /left to buy today|MADE HERE|WANTED HERE/i.test(txt)) {
       const cItems = db[mCity] || {};
-      const topIt = Object.keys(cItems).sort((a, b) => (cItems[b].s || 0) - (cItems[a].s || 0))[0];
-      const topNote = topIt && cItems[topIt].s ? ' · ' + topIt.split(' ').pop() + ' Sell £' + cItems[topIt].s.toLocaleString('en-GB') : '';
-      const msg = getWho() + ' scouted ' + mCity + topNote;
+      const madeArr = (CITY_ITEMS.find(x => x[0] === mCity)?.[1] || []);
+      const madeNotes = madeArr.map(it => {
+        const bVal = cItems[it]?.b || 0;
+        const shortNm = it.replace(/^(?:Greyhaven|Counterfeit|Unregistered|Duty-free|Unlicensed)\s+/i, '');
+        return bVal > 0 ? shortNm + ' Buy £' + bVal.toLocaleString('en-GB') : '';
+      }).filter(Boolean);
+      const summary = madeNotes.length ? ' · ' + madeNotes.join(' | ') : '';
+      const msg = getWho() + ' visited ' + mCity + summary;
       const lastPush = JSON.parse(localStorage.getItem('lastPush66') || '{}');
-      if (lastPush.msg !== msg || Date.now() - (lastPush.ts || 0) > 120000) {
+      if (lastPush.msg !== msg || Date.now() - (lastPush.ts || 0) > 1800000) {
         localStorage.setItem('lastPush66', JSON.stringify({ msg, ts: Date.now() }));
         cloudSync(msg);
       } else {
@@ -822,9 +836,14 @@
     }).sort((a, b) => b.s - a.s).map(x => x.el));
   }
     const who = getWho();
-    const partner = who === 'Maki' ? 'FoxySlayer' : 'Maki';
-    const allFeed = JSON.parse(localStorage.getItem('feed66') || '[]');
-    const partnerLogs = allFeed.filter(x => x && x.who === partner).slice(0, 3);
+    const partner = who === 'Makisaur' ? 'Foxysaur' : 'Makisaur';
+        const allFeed = JSON.parse(localStorage.getItem('feed66') || '[]');
+    const seenFeed = {};
+    const partnerLogs = allFeed.filter(x => {
+      if (!x || x.who !== partner || !x.msg || seenFeed[x.msg]) return false;
+      seenFeed[x.msg] = true;
+      return true;
+    }).slice(0, 3);
 
     const syncBox = el('div', 'background:rgba(15,23,42,0.85);border:1px solid #334155;border-radius:8px;padding:7px 8px;margin-top:6px;');
     const syncHdr = el('div', 'display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;');
@@ -862,7 +881,7 @@
   catTrack.append(scratchPost, cyberOrb, cyberCat);
   flareWrap.appendChild(catTrack);
   const ftr = el('div', 'margin-top:6px;padding-top:5px;border-top:1px solid #374151;display:flex;justify-content:space-between;font-size:10px;color:#9ca3af;');
-  ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v10.5'));
+    ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v10.6'));
   p.append(ftr);
   setTimeout(scan, 1000);
   setInterval(() => { if (p.style.display === 'block') render(); else scan(); }, 2500);
