@@ -5,8 +5,8 @@
 // @description  Android-fit Trade Log, Exact UTC Profit, Auto-Timers & Co-op Cloud Sync
 // @author       makithegreat3o
 // @include      *playstature.com*
-// @updateURL    https://raw.githubusercontent.com/Vohn3o/stature-advisor/main/stature-advisor.user.js
-// @downloadURL  https://raw.githubusercontent.com/Vohn3o/stature-advisor/main/stature-advisor.user.js
+// @updateURL    https://githubusercontent.com/Vohn3o/stature-advisor/main/stature-advisor.user.js
+// @downloadURL  https://githubusercontent.com/Vohn3o/stature-advisor/main/stature-advisor.user.js
 // @run-at       document-end
 // @grant        GM_xmlhttpRequest
 // @connect      api.jsonbin.io
@@ -41,6 +41,13 @@
     'Duty-free Tobacco': 'Kestrel Crossing',
     'Unlicensed Pharmaceuticals': 'Kestrel Crossing'
   };
+      const CITY_ITEMS = [
+    ['Greyhaven', ['Greyhaven Textiles', 'Refurbished Electronics', 'Counterfeit Watches']],
+    ['Saltmarsh Harbour', ['Smoked Fish']],
+    ['Ironford', ['Machine Parts', 'Unregistered Gun Parts']],
+    ['Bellmere Spa', ['Bellmere Wine']],
+    ['Kestrel Crossing', ['Duty-free Tobacco', 'Unlicensed Pharmaceuticals']]
+  ];
   const utcDay = () => new Date().toISOString().slice(0, 10);
   const fmtSpent = ms => { if (!ms || typeof ms !== 'number') return ''; const m = Math.max(1, Math.floor((Date.now() - ms) / 60000)); return m < 60 ? ' (' + m + 'm)' : ' (' + Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '') + ')'; };
   const ageTag = ms => { if (!ms || typeof ms !== 'number') return ''; const m = Math.floor((Date.now() - ms) / 60000); if (m <= 10) return ' 🟢' + Math.max(1, m) + 'm'; if (m <= 30) return ' 🟡' + m + 'm'; return ' 🔴' + (m < 60 ? m + 'm' : Math.floor(m / 60) + 'h'); };
@@ -62,7 +69,7 @@
     const today = utcDay();
     try {
       const d = JSON.parse(localStorage.getItem('dy66') || '{}');
-      if (d.day === today && d.ver === 102) return { ver: 102, day: today, profit: +d.profit || 0, quota: d.quota || {}, seen: d.seen || {}, openLots: d.openLots || {} };
+            if (d.day === today) return { ver: 102, day: today, profit: +d.profit || 0, quota: d.quota || {}, seen: d.seen || {}, openLots: d.openLots || {} };
     } catch (_) {}
     return { ver: 102, day: today, profit: 0, quota: {}, seen: {}, openLots: {} };
   }
@@ -252,8 +259,8 @@
     const youHave = txt.match(/You have\s+(\d+)\s+units/i);
         if ((youHave && +youHave[1] === 0) || /CARGO HOLD\s*0\b/i.test(txt)) held = [];
 
-        txt.split(/(?=(?:Bought|Sold|Customs seized)\s+\d+)/i).forEach((seg, idx) => {
-      const m = seg.match(/^(Bought|Sold)\s+(\d+)\s*[^\w\s]\s*(Greyhaven Textiles|Refurbished Electronics|Smoked Fish|Machine Parts|Bellmere Wine|Duty-free Tobacco|Unregistered Gun Parts|Unlicensed Pharmaceuticals|Counterfeit Watches)\s+in\s+(Greyhaven|Saltmarsh Harbour|Ironford|Bellmere Spa|Kestrel Crossing)[\s\S]{0,110}?£([\d,]+)(?:[\s\S]{0,50}?profit\s*£(-?[\d,]+))?/i);
+                txt.split(/(?=(?:Bought|Sold|Customs seized)\s+\d+)/i).forEach((seg, idx) => {
+      const m = seg.match(/^(Bought|Sold)\s+(\d+)\s*(?:[×xX]|[^\w\s])\s*(Greyhaven Textiles|Refurbished Electronics|Smoked Fish|Machine Parts|Bellmere Wine|Duty-free Tobacco|Unregistered Gun Parts|Unlicensed Pharmaceuticals|Counterfeit Watches)\s+in\s+(Greyhaven|Saltmarsh Harbour|Ironford|Bellmere Spa|Kestrel Crossing)[\s\S]{0,220}?£([\d,]+)(?:[\s\S]{0,80}?profit\s*£(-?[\d,]+))?/i);
       if (m) {
         hits++;
         const act = m[1].toLowerCase(), q = +m[2], it = m[3], ct = m[4].toLowerCase().replace(/\b\w/g, x => x.toUpperCase());
@@ -261,7 +268,7 @@
         if (u > 0) logs.push({ act, q, it, ct, u, tot, expProfit, ts: parsed || now, idx });
         return;
       }
-      const sz = seg.match(/^Customs seized\s+(\d+)\s*[^\w\s]\s*(Greyhaven Textiles|Refurbished Electronics|Smoked Fish|Machine Parts|Bellmere Wine|Duty-free Tobacco|Unregistered Gun Parts|Unlicensed Pharmaceuticals|Counterfeit Watches)[\s\S]{0,110}?lost\s*£([\d,]+)/i);
+      const sz = seg.match(/^Customs seized\s+(\d+)\s*(?:[×xX]|[^\w\s])\s*(Greyhaven Textiles|Refurbished Electronics|Smoked Fish|Machine Parts|Bellmere Wine|Duty-free Tobacco|Unregistered Gun Parts|Unlicensed Pharmaceuticals|Counterfeit Watches)[\s\S]{0,140}?lost\s*£([\d,]+)/i);
       if (sz) {
         hits++;
         const q = +sz[1], it = sz[2], tot = +sz[3].replace(/,/g, ''), parsed = parseAgo(seg);
@@ -274,13 +281,22 @@
       const utcStart = Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), new Date(now).getUTCDate());
       let todayProfitCalc = 0;
       let hasTodayProfitRow = false;
-      const logSums = {};
+            const isTradeLog = /Trade log/i.test(txt) || location.pathname.includes('trade');
+      const seenPageCounts = {};
 
       [...logs].reverse().forEach(e => {
         if (e.act === 'bought') {
           open[e.it] = { ...e };
-          if (e.ts >= utcStart && ORIGIN_MAP[e.it] === e.ct) {
-            logSums[e.it] = (logSums[e.it] || 0) + e.q;
+                    if (e.ts >= (utcStart - 1800000) && ORIGIN_MAP[e.it] === e.ct) {
+            const baseKey = 'B|' + e.it + '|' + e.q + '|' + e.tot + '|' + Math.round(e.ts / 3600000);
+            seenPageCounts[baseKey] = (seenPageCounts[baseKey] || 0) + 1;
+            const rowKey = baseKey + '#' + seenPageCounts[baseKey];
+            if (!dy.seen[rowKey]) {
+              dy.seen[rowKey] = 1;
+              const prevQ = dy.quota[e.it] || { city: e.ct, b: 0, left: DAILY_CAP, ts: now, src: 'log' };
+              const nextB = Math.min(DAILY_CAP, (prevQ.b || 0) + e.q);
+              dy.quota[e.it] = { city: e.ct, b: nextB, left: Math.max(0, DAILY_CAP - nextB), ts: now, src: prevQ.src || 'log' };
+            }
           }
         } else if (e.act === 'seized') {
           if (open[e.it]) {
@@ -307,26 +323,9 @@
         }
       });
 
-      if (/Trade log/i.test(txt) && (hasTodayProfitRow || logs.some(x => x.ts < utcStart))) {
+      if (isTradeLog && (hasTodayProfitRow || logs.some(x => x.ts < utcStart))) {
         dy.profit = todayProfitCalc;
       }
-
-      if (/Trade log/i.test(txt)) {
-        ITEMS.forEach(nm => {
-          const logB = Math.min(DAILY_CAP, logSums[nm] || 0);
-          const prevQ = dy.quota[nm];
-          if (!prevQ || prevQ.src !== 'market' || logB > prevQ.b) {
-            dy.quota[nm] = {
-              city: ORIGIN_MAP[nm],
-              b: logB,
-              left: Math.max(0, DAILY_CAP - logB),
-              ts: now,
-              src: prevQ?.src === 'market' && prevQ.b >= logB ? 'market' : 'log'
-            };
-          }
-        });
-      }
-
       rt._open = {};
       Object.values(open).forEach(b => { rt._open[b.it + '|' + b.ct] = { b: b.u, bms: b.ts }; });
       const zeroCargo = (youHave && +youHave[1] === 0) || /CARGO HOLD[\s\n]*0\s*\//i.test(txt);
@@ -358,15 +357,17 @@
           const b = +(ch.match(/BUY[\s\S]{0,25}?£([\d,]+)/i)?.[1] || '0').replace(/,/g, '');
           const s = +(ch.match(/SELL[\s\S]{0,25}?£([\d,]+)/i)?.[1] || '0').replace(/,/g, '');
           const h = +(ch.match(/HELD[\s\S]{0,20}?(\d+)/i)?.[1] || 0);
-          const leftMatch = ch.match(/(\d+)\s*left to buy today/i);
+                    const leftMatch = ch.match(/(\d+)\s*left to buy today/i);
+          const isMadeHere = ORIGIN_MAP[nm] === ct;
+          const maxedMatch = isMadeHere && /daily limit|limit reached|sold out|0\s*left|maxed/i.test(ch);
 
           if (ct && (b || s)) {
             hits++;
             const pr = db[ct][nm] || {};
             db[ct][nm] = { b: b || pr.b || 0, s: s || pr.s || 0, t: /price down/i.test(ch) ? 'd' : (/price up/i.test(ch) ? 'u' : (pr.t || '')), ts: now };
           }
-          if (leftMatch) {
-            const remToday = +leftMatch[1];
+                    if (leftMatch || maxedMatch) {
+            const remToday = leftMatch ? +leftMatch[1] : 0;
             const boughtToday = Math.max(0, DAILY_CAP - remToday);
             dy.quota[nm] = { city: ORIGIN_MAP[nm] || ct, b: boughtToday, left: remToday, ts: now, src: 'market' };
           }
@@ -468,7 +469,7 @@
   const w = el('div', 'position:fixed;top:82px;right:10px;z-index:2147483647;font-family:sans-serif;font-size:12px;'); w.id = 'st-w';
   const b = el('button', 'background:#111827;color:#34d399;border:2px solid #10b981;padding:6px 12px;border-radius:20px;font-weight:bold;', '🧭 Price & Route');
       const bgStyle = document.createElement('style');
-        bgStyle.textContent = '@keyframes stFlow{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}@keyframes stGridUp{0%{background-position:0 0}100%{background-position:0 -48px}}@keyframes stRise{0%{transform:translateY(320px);opacity:0}15%{opacity:1}85%{opacity:1}100%{transform:translateY(-60px);opacity:0}}';
+            bgStyle.textContent = '@keyframes stFlow{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}@keyframes stGridUp{0%{background-position:0 0}100%{background-position:0 -48px}}@keyframes stRise{0%{transform:translateY(320px);opacity:0}15%{opacity:1}85%{opacity:1}100%{transform:translateY(-60px);opacity:0}}@keyframes stCatPatrol{0%{left:6px;transform:scaleX(1) translateY(0)}18%{left:95px;transform:scaleX(1) translateY(0)}24%{left:128px;transform:scaleX(1) translateY(-14px)}30%{left:162px;transform:scaleX(1) translateY(0)}44%{left:244px;transform:scaleX(1) translateY(0)}47%{left:242px;transform:scaleX(1) translateY(-3px) rotate(-10deg)}50%{left:246px;transform:scaleX(1) translateY(0) rotate(6deg)}53%{left:242px;transform:scaleX(1) translateY(-3px) rotate(-10deg)}56%{left:244px;transform:scaleX(1) translateY(0) rotate(0deg)}60%{left:244px;transform:scaleX(-1) translateY(0)}76%{left:155px;transform:scaleX(-1) translateY(0)}82%{left:120px;transform:scaleX(-1) translateY(-13px)}88%{left:86px;transform:scaleX(-1) translateY(0)}97%{left:6px;transform:scaleX(-1) translateY(0)}100%{left:6px;transform:scaleX(1) translateY(0)}}@keyframes stCatStep{0%,100%{transform:translateY(0px)}50%{transform:translateY(-1.5px)}}@keyframes stLegA{0%,100%{transform:rotate(-26deg)}50%{transform:rotate(26deg)}}@keyframes stLegB{0%,100%{transform:rotate(26deg)}50%{transform:rotate(-26deg)}}@keyframes stTailWag{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(16deg)}}@keyframes stScratchSpark{0%,45%,58%,100%{opacity:0;transform:scale(0.5)}48%,54%{opacity:1;transform:scale(1.25)}}@keyframes stPostShake{0%,45%,58%,100%{transform:rotate(0deg)}48%,54%{transform:rotate(6deg)}51%{transform:rotate(-5deg)}}@keyframes stOrbHop{0%,100%{left:134px;transform:translateY(0)}24%{left:134px;transform:translateY(-6px)}50%{left:126px;transform:translateY(0)}82%{left:126px;transform:translateY(-6px)}}';
   document.head.appendChild(bgStyle);
 
   const p = el('div', 'display:none;position:relative;background:linear-gradient(135deg,rgba(15,23,42,0.78),rgba(14,116,144,0.62),rgba(30,27,75,0.76),rgba(161,98,7,0.55));background-size:350% 350%;animation:stFlow 9s ease infinite;backdrop-filter:blur(6px);color:#f3f4f6;border:1px solid rgba(251,191,36,0.65);box-shadow:0 0 14px rgba(56,189,248,0.22);padding:10px;border-radius:8px;margin-top:6px;width:315px;max-height:50vh;overflow-y:auto;');
@@ -661,46 +662,40 @@
       st.appendChild(tb);
     }
 
-    sq.replaceChildren();
-    const qEntries = Object.entries(dy.quota).filter(([, q]) => q && q.b > 0);
-    if (qEntries.length) {
-      const qb = el('div', ' background:rgba(251,191,36,0.14);border:1px solid rgba(251,191,36,0.55); padding:5px 6px;border-radius:6px;font-size:10px;margin-bottom:6px;');
-      qb.appendChild(el('div', 'font-weight:bold;color:#93c5fd;margin-bottom:3px;', '📊 City Daily 100-Limit (MADE HERE)'));
+        sq.replaceChildren();
+    const qb = el('div', 'background:rgba(251,191,36,0.14);border:1px solid rgba(251,191,36,0.55);padding:5px 6px;border-radius:6px;font-size:10px;margin-bottom:6px;');
+    qb.appendChild(el('div', 'font-weight:bold;color:#93c5fd;margin-bottom:3px;', '📊 City Daily 100-Limit (MADE HERE)'));
 
-      const byCity = {};
-      qEntries.forEach(([it, q]) => {
-        const cName = q.city || ORIGIN_MAP[it] || 'Other';
-        byCity[cName] = byCity[cName] || [];
-        byCity[cName].push([it, q]);
+    CITY_ITEMS.forEach(([cName, itemList], cIdx) => {
+      const grp = el('div', cIdx > 0 ? divLine : '');
+      grp.appendChild(el('div', 'font-size:9.5px;font-weight:bold;color:#fbbf24;margin-bottom:2px;', cName));
+      itemList.forEach(it => {
+        const q = dy.quota[it] || { b: 0, left: DAILY_CAP };
+        const boughtQty = Math.min(DAILY_CAP, Math.max(0, q.b || 0));
+        const leftQty = Math.max(0, DAILY_CAP - boughtQty);
+        const unitMargin = bestMarginForItem(db, rt, it);
+        const remProfit = leftQty * unitMargin;
+        const row = el('div', 'display:flex;justify-content:space-between;align-items:center;margin:2px 0;gap:4px;padding-left:6px;');
+        row.appendChild(el('span', 'color:' + (leftQty === 0 ? '#94a3b8' : '#e2e8f0') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;', it + ' (' + boughtQty + '/' + DAILY_CAP + ')'));
+        let badgeTxt = '', badgeStyle = '';
+        if (leftQty === 0) {
+          badgeTxt = 'MAXED';
+          badgeStyle = 'background:#7f1d1d;color:#fca5a5;padding:1px 5px;border-radius:3px;font-size:9px;font-weight:bold;white-space:nowrap;';
+        } else if (unitMargin > 0) {
+          badgeTxt = leftQty + ' left (+£' + remProfit.toLocaleString() + ')';
+                    badgeStyle = boughtQty === 0
+            ? 'background:#1e3a8a;color:#93c5fd;padding:1px 5px;border-radius:3px;font-size:9px;font-weight:bold;white-space:nowrap;'
+            : 'background:' + (remProfit >= 1500 ? '#064e3b' : '#78350f') + ';color:' + (remProfit >= 1500 ? '#6ee7b7' : '#fde68a') + ';padding:1px 5px;border-radius:3px;font-size:9px;font-weight:bold;white-space:nowrap;';
+        } else {
+          badgeTxt = leftQty + ' left';
+          badgeStyle = 'background:#334155;color:#e2e8f0;padding:1px 5px;border-radius:3px;font-size:9px;font-weight:bold;white-space:nowrap;';
+        }
+        row.appendChild(el('span', badgeStyle, badgeTxt));
+        grp.appendChild(row);
       });
-
-      Object.entries(byCity).forEach(([cName, list], cIdx) => {
-        const grp = el('div', cIdx > 0 ? divLine : '');
-        grp.append(el('div', 'font-size:9.5px;font-weight:bold;color:#fbbf24;margin-bottom:2px;', cName));
-        list.forEach(([it, q]) => {
-          const leftQty = q.left;
-          const unitMargin = bestMarginForItem(db, rt, it);
-          const remProfit = leftQty * unitMargin;
-          const row = el('div', 'display:flex;justify-content:space-between;align-items:center;margin:2px 0;gap:4px;padding-left:6px;');
-          row.appendChild(el('span', 'color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;', it + ' (' + q.b + '/' + DAILY_CAP + ')'));
-          let badgeTxt = '', badgeStyle = '';
-          if (leftQty === 0) {
-            badgeTxt = 'MAXED';
-            badgeStyle = 'background:#7f1d1d;color:#fca5a5;padding:1px 5px;border-radius:3px;font-size:9px;font-weight:bold;white-space:nowrap;';
-          } else if (unitMargin > 0) {
-            badgeTxt = leftQty + ' left (+£' + remProfit.toLocaleString() + ')';
-            badgeStyle = 'background:' + (remProfit >= 1500 ? '#064e3b' : '#78350f') + ';color:' + (remProfit >= 1500 ? '#6ee7b7' : '#fde68a') + ';padding:1px 5px;border-radius:3px;font-size:9px;font-weight:bold;white-space:nowrap;';
-          } else {
-            badgeTxt = leftQty + ' left';
-            badgeStyle = 'background:#334155;color:#e2e8f0;padding:1px 5px;border-radius:3px;font-size:9px;font-weight:bold;white-space:nowrap;';
-          }
-          row.appendChild(el('span', badgeStyle, badgeTxt));
-          grp.appendChild(row);
-        });
-        qb.appendChild(grp);
-      });
-      sq.appendChild(qb);
-    }
+      qb.appendChild(grp);
+    });
+    sq.appendChild(qb);
 
     // 50/50 Split Box: College (Left) | Crew Job (Right)
     const splitBox = el('div', 'display:flex;gap:5px;');
@@ -857,8 +852,17 @@
       syncBox.appendChild(el('div', 'font-size:10px;color:#9ca3af;', 'No recent updates from ' + partner + ' yet'));
     }
     p.appendChild(syncBox);
+        const catTrack = el('div', 'position:absolute;top:152px;left:0;width:100%;height:38px;overflow:hidden;pointer-events:none;');
+  const scratchPost = el('div', 'position:absolute;right:6px;bottom:1px;width:34px;height:30px;transform-origin:17px 28px;pointer-events:none;animation:stPostShake 12s linear infinite;');
+  scratchPost.innerHTML = '<svg viewBox="0 0 38 32" width="34" height="30" style="overflow:visible;filter:drop-shadow(0 0 4px rgba(192,132,252,0.85));"><rect x="10" y="24" width="14" height="4" rx="2" fill="rgba(15,23,42,0.65)" stroke="#fbbf24" stroke-width="1.6"/><path d="M14 24 V9 A3 3 0 0 1 20 9 V24" fill="rgba(15,23,42,0.65)" stroke="#c084fc" stroke-width="1.6"/><path d="M15 11 Q17 12 19 11 M15 14 Q17 15 19 14 M15 17 Q17 18 19 17 M15 20 Q17 21 19 20" fill="none" stroke="#a855f7" stroke-width="1.1" stroke-linecap="round"/><g style="transform-origin:17px 14px;animation:stScratchSpark 12s linear infinite;"><path d="M7 10 L8 12.5 L10.5 13.5 L8 14.5 L7 17 L6 14.5 L3.5 13.5 L6 12.5 Z" fill="#fef08a" stroke="#fbbf24" stroke-width="0.6"/><path d="M24 7 L24.8 9 L26.8 9.8 L24.8 10.6 L24 12.6 L23.2 10.6 L21.2 9.8 L23.2 9 Z" fill="#fef08a" stroke="#fbbf24" stroke-width="0.6"/><line x1="27" y1="15" x2="31" y2="9" stroke="#fde047" stroke-width="1.3" stroke-linecap="round"/><line x1="29.5" y1="16.5" x2="33.5" y2="10.5" stroke="#fde047" stroke-width="1.3" stroke-linecap="round"/><line x1="32" y1="18" x2="35.5" y2="12.5" stroke="#fde047" stroke-width="1.3" stroke-linecap="round"/></g></svg>';
+  const cyberOrb = el('div', 'position:absolute;bottom:4px;width:13px;height:13px;pointer-events:none;animation:stOrbHop 12s ease-in-out infinite;');
+  cyberOrb.innerHTML = '<svg viewBox="0 0 16 16" width="13" height="13" style="filter:drop-shadow(0 0 5px #fbbf24);"><circle cx="8" cy="8" r="6" fill="rgba(251,191,36,0.22)" stroke="#fbbf24" stroke-width="1.6"/><path d="M4.5 6 Q8 3.5 11.5 6.5 M4 9.5 Q8 7 12 9.5 M6 4 Q5 8 7.5 12" fill="none" stroke="#fef08a" stroke-width="1.1" stroke-linecap="round"/></svg>';
+  const cyberCat = el('div', 'position:absolute;bottom:1px;width:38px;height:28px;opacity:0.92;pointer-events:none;animation:stCatPatrol 12s linear infinite;');
+  cyberCat.innerHTML = '<svg viewBox="0 0 44 32" width="38" height="28" style="overflow:visible;animation:stCatStep 0.36s ease-in-out infinite;filter:drop-shadow(0 0 4px rgba(56,189,248,0.9)) drop-shadow(0 0 6px rgba(192,132,252,0.55));"><defs><linearGradient id="stCatGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="55%" stop-color="#67e8f9"/><stop offset="100%" stop-color="#c084fc"/></linearGradient></defs><g style="transform-origin:11px 16px;animation:stTailWag 0.6s ease-in-out infinite;"><path d="M11 16 C6 15 4 10 5 6 C5.5 4 7.5 4 7.5 6 C7.5 9 9 12 12 13" fill="rgba(15,23,42,0.55)" stroke="url(#stCatGrad)" stroke-width="1.7" stroke-linecap="round"/></g><path d="M14 21 L12 25 L10 26" fill="none" stroke="#a855f7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="transform-origin:14px 21px;animation:stLegB 0.36s ease-in-out infinite;"/><path d="M25 21 L27 25 L29 25.5" fill="none" stroke="#a855f7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="transform-origin:25px 21px;animation:stLegA 0.36s ease-in-out infinite;"/><path d="M11 16 C11 13 15 12 21 13 C23 10 25 9 26 6 L28 9.5 C29.5 9 30.5 8 31.5 6.5 L32 10.5 C34 12 34.5 15 32.5 17 C31 18.5 28.5 18.5 27 18 C25 20.5 20 21.5 15 20.5 C12.5 20 11 18 11 16 Z" fill="rgba(15,23,42,0.62)" stroke="url(#stCatGrad)" stroke-width="1.7" stroke-linejoin="round"/><circle cx="30.5" cy="13.5" r="1.2" fill="#38bdf8"/><circle cx="27.5" cy="14" r="1" fill="#67e8f9"/><path d="M17 15 Q19 16.5 21 15" fill="none" stroke="#38bdf8" stroke-width="1.2" stroke-linecap="round"/><path d="M16 20.5 L15 25.5 L17.5 26" fill="none" stroke="url(#stCatGrad)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="transform-origin:16px 20.5px;animation:stLegA 0.36s ease-in-out infinite;"/><path d="M26 19.5 L29 23.5 L31.5 24" fill="none" stroke="url(#stCatGrad)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="transform-origin:26px 19.5px;animation:stLegB 0.36s ease-in-out infinite;"/></svg>';
+  catTrack.append(scratchPost, cyberOrb, cyberCat);
+  flareWrap.appendChild(catTrack);
   const ftr = el('div', 'margin-top:6px;padding-top:5px;border-top:1px solid #374151;display:flex;justify-content:space-between;font-size:10px;color:#9ca3af;');
-  ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v10.3'));
+  ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v10.5'));
   p.append(ftr);
   setTimeout(scan, 1000);
   setInterval(() => { if (p.style.display === 'block') render(); else scan(); }, 2500);
