@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         STATURE Price & Route Advisor
 // @namespace    makithegreat3o
-// @version      11.7
+// @version      12.1
 // @description  Android-fit Trade Log, Exact UTC Profit, Self-Learning Daily Limits & Co-op Sync
 // @author       makithegreat3o
 // @include      *playstature.com*
@@ -127,8 +127,14 @@
       });
     }
 
-        if (Array.isArray(remote.feed)) {
+                if (Array.isArray(remote.feed)) {
       localStorage.setItem('feed66', JSON.stringify(remote.feed.slice(0, 60)));
+    }
+    if (Array.isArray(remote.chat)) {
+      const ob = JSON.parse(localStorage.getItem('chatOutbox66') || '[]');
+      const mergedChat = [...remote.chat];
+      ob.forEach(mObj => { if (!mergedChat.some(c => c.id === mObj.id)) mergedChat.push(mObj); });
+      localStorage.setItem('chat66', JSON.stringify(mergedChat.slice(-30)));
     }
     if (remote.status && typeof remote.status === 'object') {
       localStorage.setItem('status66', JSON.stringify(remote.status));
@@ -157,15 +163,23 @@
           const rec = parsed.record || { st: {}, rt: {}, feed: [] };
           mergeCloudData(rec);
 
-          if (pushSummary) {
+                    const outbox = JSON.parse(localStorage.getItem('chatOutbox66') || '[]');
+          if (pushSummary || outbox.length) {
             const who = getWho();
             const mergedSt = JSON.parse(localStorage.getItem('st66') || '{}');
             const mergedRt = JSON.parse(localStorage.getItem('rt66') || '{}');
             delete mergedRt._open;
-                        const feed = Array.isArray(rec.feed) ? rec.feed : [];
-            if (pushSummary !== '__STATUS__') {
+            const feed = Array.isArray(rec.feed) ? rec.feed : [];
+            if (pushSummary && pushSummary !== '__STATUS__' && pushSummary !== '__CHAT__') {
               feed.unshift({ who: who, msg: pushSummary, ts: now });
             }
+            let chatArr = Array.isArray(rec.chat) ? rec.chat : [];
+            if (outbox.length) {
+              outbox.forEach(mObj => { if (!chatArr.some(c => c.id === mObj.id)) chatArr.push(mObj); });
+              chatArr = chatArr.slice(-30);
+              localStorage.removeItem('chatOutbox66');
+            }
+            localStorage.setItem('chat66', JSON.stringify(chatArr));
             const statusObj = (rec.status && typeof rec.status === 'object') ? rec.status : {};
             const myRole = /foxy/i.test(who) ? 'Foxysaur' : 'Makisaur';
             const myLoc = JSON.parse(localStorage.getItem('myLoc66') || 'null');
@@ -182,10 +196,11 @@
                 st: mergedSt,
                 rt: mergedRt,
                 feed: feed.slice(0, 60),
-                status: statusObj
+                status: statusObj,
+                chat: chatArr
               })
             });
-              }
+          }
         } catch (_) {}
       }
     });
@@ -276,7 +291,7 @@
     const youHave = txt.match(/You have\s+(\d+)\s+units/i);
         if ((youHave && +youHave[1] === 0) || /CARGO HOLD\s*0\b/i.test(txt)) held = [];
 
-                        txt.split(/(?=(?:Bought|Sold|Customs seized)\s+\d+)/i).forEach((seg, idx) => {
+                                      txt.split(/(?=(?:Bought|Sold|Customs seized|Robbers took)\s+\d+)/i).forEach((seg, idx) => {
       const normSeg = seg.replace(/\s+/g, ' ').trim();
       const m = normSeg.match(/^(Bought|Sold)\s+(\d+)\s*(?:[×xX]|[^\w\s])\s*(Greyhaven Textiles|Refurbished Electronics|Smoked Fish|Machine Parts|Bellmere Wine|Duty-free Tobacco|Unregistered Gun Parts|Unlicensed Pharmaceuticals|Counterfeit Watches)\s+in\s+(Greyhaven|Saltmarsh Harbour|Ironford|Bellmere Spa|Kestrel Crossing)[\s\S]{0,240}?£([\d,]+)/i);
       if (m) {
@@ -288,7 +303,7 @@
         if (u > 0) logs.push({ act, q, it, ct, u, tot, expProfit, ts: parsed || now, idx });
         return;
       }
-      const sz = normSeg.match(/^Customs seized\s+(\d+)\s*(?:[×xX]|[^\w\s])\s*(Greyhaven Textiles|Refurbished Electronics|Smoked Fish|Machine Parts|Bellmere Wine|Duty-free Tobacco|Unregistered Gun Parts|Unlicensed Pharmaceuticals|Counterfeit Watches)[\s\S]{0,140}?lost\s*£([\d,]+)/i);
+      const sz = normSeg.match(/^(?:Customs seized|Robbers took)\s+(\d+)\s*(?:[×xX]|[^\w\s])\s*(Greyhaven Textiles|Refurbished Electronics|Smoked Fish|Machine Parts|Bellmere Wine|Duty-free Tobacco|Unregistered Gun Parts|Unlicensed Pharmaceuticals|Counterfeit Watches)[\s\S]{0,140}?lost\s*£([\d,]+)/i);
       if (sz) {
         hits++;
         const q = +sz[1], it = sz[2], tot = +sz[3].replace(/,/g, ''), parsed = parseAgo(normSeg);
@@ -364,10 +379,8 @@
         ITEMS.forEach(ci => {
           const esc = ci.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
           const m1 = cleanTxt.match(new RegExp(esc + '[\\s\\S]{0,160}?(\\d+)\\s+left to buy today', 'i'));
-          if (m1) {
-            const mhBought = Math.max(0, Math.min(DAILY_CAP, DAILY_CAP - (+m1[1])));
-            const curB = (typeof dy.quota[ci] === 'object' ? dy.quota[ci].b : +dy.quota[ci]) || 0;
-            const nextB = Math.max(curB, mhBought);
+                    if (m1) {
+            const nextB = Math.max(0, Math.min(DAILY_CAP, DAILY_CAP - (+m1[1])));
             dy.quota[ci] = { city: ORIGIN_MAP[ci] || '', b: nextB, left: Math.max(0, DAILY_CAP - nextB), ts: now, src: 'market' };
           }
         });
@@ -425,10 +438,17 @@
             const pr = db[ct][nm] || {};
             db[ct][nm] = { b: b || pr.b || 0, s: s || pr.s || 0, t: /price down/i.test(ch) ? 'd' : (/price up/i.test(ch) ? 'u' : (pr.t || '')), ts: now };
           }
-          if (leftMatch || maxedMatch) {
+                           if (leftMatch || maxedMatch) {
             const remToday = leftMatch ? +leftMatch[1] : 0;
             const prevB = dy.quota[nm]?.b || 0;
-            const boughtToday = Math.max(prevB, Math.max(0, DAILY_CAP - remToday));
+            const boughtToday = Math.max(0, Math.min(DAILY_CAP, DAILY_CAP - remToday));
+            if (boughtToday > prevB && dy.quota[nm]?.src === 'market') {
+              const deltaQ = boughtToday - prevB;
+              const shortBuy = nm.replace(/^(?:Greyhaven|Counterfeit|Unregistered|Duty-free|Unlicensed)\s+/i, '');
+              const bq = JSON.parse(localStorage.getItem('buyQueue66') || '[]');
+              bq.push(getWho() + ' bought ' + deltaQ + 'x ' + shortBuy + ' (' + boughtToday + '/100)');
+              localStorage.setItem('buyQueue66', JSON.stringify(bq.slice(-12)));
+            }
             dy.quota[nm] = { city: ORIGIN_MAP[nm] || ct, b: boughtToday, left: Math.max(0, DAILY_CAP - boughtToday), ts: now, src: 'market' };
           }
           if (h > 0 && !mh.some(x => x.n === nm)) {
@@ -479,11 +499,12 @@
       locChanged = true;
     }
 
-    const bqList = JSON.parse(localStorage.getItem('buyQueue66') || '[]');
+          const bqList = JSON.parse(localStorage.getItem('buyQueue66') || '[]');
     if (bqList.length) {
-      const nextBuyMsg = bqList.shift();
-      localStorage.setItem('buyQueue66', JSON.stringify(bqList));
-      cloudSync(nextBuyMsg);
+      localStorage.removeItem('buyQueue66');
+      bqList.forEach((bMsg, idx) => {
+        setTimeout(() => cloudSync(bMsg), idx * 1200);
+      });
       return hits;
     }
           if (mCity) {
@@ -976,14 +997,24 @@
     allFeed.forEach(x => {
       if (!x || !x.msg) return;
       if (x.ts && x.ts < utcStartMs) return;
-      const buyM = x.msg.match(/^(\w+)\s+bought\s+\d+x\s+([^(]+)/i);
+            const buyM = x.msg.match(/^(\w+)\s+bought\s+(\d+)x\s+([^(]+)\((\d+)\/100\)/i);
       if (buyM) {
         const entryIsFoxy = /foxy/i.test(x.who || '') || /foxy/i.test(buyM[1]);
         if (entryIsFoxy === isFoxyMe) return;
-        const bKey = 'buy|' + buyM[1].toLowerCase() + '|' + buyM[2].trim().toLowerCase();
-        if (seenKey[bKey]) return;
-        seenKey[bKey] = true;
-        const origCity = itemToCity(buyM[2]);
+        const bKey = 'buy|' + buyM[1].toLowerCase() + '|' + buyM[3].trim().toLowerCase();
+        const curQuota = parseInt(buyM[4], 10) || 0;
+        if (seenKey[bKey] && seenKey[bKey].q >= curQuota) return;
+        if (seenKey[bKey]) {
+          const oldRef = seenKey[bKey].ref;
+          Object.values(partnerBuysByCity).forEach(arr => {
+            const idx = arr.indexOf(oldRef);
+            if (idx !== -1) arr.splice(idx, 1);
+          });
+          const lIdx = looseBuys.indexOf(oldRef);
+          if (lIdx !== -1) looseBuys.splice(lIdx, 1);
+        }
+        seenKey[bKey] = { q: curQuota, ref: x };
+        const origCity = itemToCity(buyM[3]);
         if (origCity) {
           partnerBuysByCity[origCity] = partnerBuysByCity[origCity] || [];
           partnerBuysByCity[origCity].push(x);
@@ -1100,6 +1131,63 @@
     } else {
       syncBox.appendChild(el('div', 'font-size:10px;color:#9ca3af;', 'No recent updates from ' + partner + ' yet'));
     }
+          const chatWrap = el('div', 'margin-top:7px;padding-top:6px;border-top:1px solid rgba(139,92,246,0.3);');
+        const chatHdr = el('div', 'display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:10px;color:#c4b5fd;font-weight:700;');
+    const chatTitle = el('span', 'display:flex;align-items:center;gap:5px;');
+    const chatSvg = el('span', 'display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;flex-shrink:0;');
+    chatSvg.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" style="overflow:visible;filter:drop-shadow(0 0 4px #38bdf8) drop-shadow(0 0 7px #c084fc);"><defs><linearGradient id="stChatGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="55%" stop-color="#a855f7"/><stop offset="100%" stop-color="#f472b6"/></linearGradient></defs><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" fill="none" stroke="url(#stChatGrad)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="12" r="1" fill="#38bdf8"/><circle cx="12.5" cy="12" r="1" fill="#c084fc"/><circle cx="16" cy="12" r="1" fill="#f472b6"/></svg>';
+    chatTitle.append(chatSvg, 'Shadow Comms · Off-Grid');
+    chatHdr.append(chatTitle, el('span', 'color:#38bdf8;font-weight:600;font-size:9px;', 'Encrypted · Live'));
+    chatWrap.appendChild(chatHdr);
+
+    const chatList = el('div', 'max-height:110px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding:3px 2px;margin-bottom:5px;');
+    const msgs = JSON.parse(localStorage.getItem('chat66') || '[]').slice(-15);
+    if (msgs.length) {
+      msgs.forEach(m => {
+        const mine = (/foxy/i.test(m.who || '')) === isFoxyMe;
+        const row = el('div', 'display:flex;flex-direction:column;align-items:' + (mine ? 'flex-end' : 'flex-start') + ';');
+        const bbl = el('div', 'max-width:85%;padding:3px 7px;border-radius:7px;font-size:10.5px;line-height:1.3;word-break:break-word;' + (mine ? 'background:rgba(14,116,144,0.55);border:1px solid #38bdf8;color:#f0f9ff;' : 'background:rgba(88,28,135,0.55);border:1px solid #c084fc;color:#faf5ff;'), m.txt);
+        const mins = Math.max(0, Math.floor((Date.now() - (m.ts || 0)) / 60000));
+        const tStr = (mine ? 'You' : partner) + ' · ' + (mins < 1 ? 'now' : (mins < 60 ? mins + 'm' : Math.floor(mins / 60) + 'h'));
+        row.append(bbl, el('span', 'font-size:8.5px;color:#94a3b8;margin-top:1px;', tStr));
+        chatList.appendChild(row);
+      });
+    } else {
+      chatList.appendChild(el('div', 'font-size:9.5px;color:#64748b;text-align:center;padding:4px 0;', 'Say hi to ' + partner + ' privately...'));
+    }
+    chatWrap.appendChild(chatList);
+    setTimeout(() => { chatList.scrollTop = chatList.scrollHeight; }, 10);
+
+    const inpRow = el('div', 'display:flex;gap:4px;align-items:center;');
+    const oldDraft = localStorage.getItem('chatDraft66') || '';
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.placeholder = 'Message ' + partner + '...';
+    inp.value = oldDraft;
+    inp.style.cssText = 'flex:1;min-width:0;background:#0f172a;color:#f8fafc;border:1px solid #4f46e5;border-radius:5px;padding:4px 7px;font-size:11px;outline:none;';
+    inp.oninput = () => localStorage.setItem('chatDraft66', inp.value);
+    const sendMsg = () => {
+      const val = inp.value.trim();
+      if (!val) return;
+      const mObj = { id: Date.now() + '_' + Math.random().toString(36).slice(2, 6), who: meLabel, txt: val, ts: Date.now() };
+      const ob = JSON.parse(localStorage.getItem('chatOutbox66') || '[]');
+      ob.push(mObj);
+      localStorage.setItem('chatOutbox66', JSON.stringify(ob));
+      const cur = JSON.parse(localStorage.getItem('chat66') || '[]');
+      cur.push(mObj);
+      localStorage.setItem('chat66', JSON.stringify(cur.slice(-30)));
+      localStorage.removeItem('chatDraft66');
+      inp.value = '';
+      render();
+      cloudSync('__CHAT__');
+    };
+    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); sendMsg(); } };
+    const sBtn = el('button', 'background:linear-gradient(135deg,#0284c7,#7c3aed);color:#fff;border:none;border-radius:5px;padding:4px 9px;font-size:10.5px;font-weight:700;cursor:pointer;flex-shrink:0;', 'Send');
+    sBtn.onclick = e => { e.stopPropagation(); sendMsg(); };
+    inpRow.append(inp, sBtn);
+    chatWrap.appendChild(inpRow);
+    syncBox.appendChild(chatWrap);
+
     const ftrEl = p.querySelector('#st-ftr');
     if (ftrEl) p.insertBefore(syncBox, ftrEl);
     else p.appendChild(syncBox);
@@ -1113,16 +1201,29 @@
   cyberCat.innerHTML = '<svg viewBox="0 0 44 32" width="38" height="28" style="overflow:visible;animation:stCatStep 0.36s ease-in-out infinite;filter:drop-shadow(0 0 4px rgba(56,189,248,0.9)) drop-shadow(0 0 6px rgba(192,132,252,0.55));"><defs><linearGradient id="stCatGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="55%" stop-color="#67e8f9"/><stop offset="100%" stop-color="#c084fc"/></linearGradient></defs><g style="transform-origin:11px 16px;animation:stTailWag 0.6s ease-in-out infinite;"><path d="M11 16 C6 15 4 10 5 6 C5.5 4 7.5 4 7.5 6 C7.5 9 9 12 12 13" fill="rgba(15,23,42,0.55)" stroke="url(#stCatGrad)" stroke-width="1.7" stroke-linecap="round"/></g><path d="M14 21 L12 25 L10 26" fill="none" stroke="#a855f7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="transform-origin:14px 21px;animation:stLegB 0.36s ease-in-out infinite;"/><path d="M25 21 L27 25 L29 25.5" fill="none" stroke="#a855f7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="transform-origin:25px 21px;animation:stLegA 0.36s ease-in-out infinite;"/><path d="M11 16 C11 13 15 12 21 13 C23 10 25 9 26 6 L28 9.5 C29.5 9 30.5 8 31.5 6.5 L32 10.5 C34 12 34.5 15 32.5 17 C31 18.5 28.5 18.5 27 18 C25 20.5 20 21.5 15 20.5 C12.5 20 11 18 11 16 Z" fill="rgba(15,23,42,0.62)" stroke="url(#stCatGrad)" stroke-width="1.7" stroke-linejoin="round"/><circle cx="30.5" cy="13.5" r="1.2" fill="#38bdf8"/><circle cx="27.5" cy="14" r="1" fill="#67e8f9"/><path d="M17 15 Q19 16.5 21 15" fill="none" stroke="#38bdf8" stroke-width="1.2" stroke-linecap="round"/><path d="M16 20.5 L15 25.5 L17.5 26" fill="none" stroke="url(#stCatGrad)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="transform-origin:16px 20.5px;animation:stLegA 0.36s ease-in-out infinite;"/><path d="M26 19.5 L29 23.5 L31.5 24" fill="none" stroke="url(#stCatGrad)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="transform-origin:26px 19.5px;animation:stLegB 0.36s ease-in-out infinite;"/></svg>';
   catTrack.append(scratchPost, cyberOrb, cyberCat);
   flareWrap.appendChild(catTrack);
-          const ftr = el('div', 'margin-top:6px;padding-top:5px;border-top:1px solid #374151;display:flex;justify-content:space-between;font-size:10px;color:#9ca3af;');
+              const ftr = el('div', 'margin-top:6px;padding-top:5px;border-top:1px solid #374151;display:flex;justify-content:space-between;font-size:10px;color:#9ca3af;');
   ftr.id = 'st-ftr';
-  ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v11.7'));
+  ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v12.1'));
   p.append(ftr);
 
+  let lastUrl66 = location.href;
   let fastTmr66 = null;
   const triggerFastScan66 = () => {
     clearTimeout(fastTmr66);
-    fastTmr66 = setTimeout(() => { if (p.style.display === 'block') render(); else scan(); }, 300);
+    fastTmr66 = setTimeout(() => { if (p.style.display === 'block') render(); else scan(); }, 250);
   };
+  setInterval(() => {
+    if (location.href !== lastUrl66) {
+      lastUrl66 = location.href;
+      triggerFastScan66();
+    }
+  }, 500);
+  setInterval(() => {
+    if (p.style.display === 'block' && document.activeElement?.tagName !== 'INPUT') {
+      cloudSync('');
+      setTimeout(() => { if (p.style.display === 'block' && document.activeElement?.tagName !== 'INPUT') render(); }, 900);
+    }
+  }, 3500);
   window.addEventListener('scroll', triggerFastScan66, { passive: true });
   document.addEventListener('click', (ev) => {
     if (!ev.target || !ev.target.closest('#st-w')) triggerFastScan66();
