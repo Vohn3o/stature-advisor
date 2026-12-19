@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         STATURE Price & Route Advisor
 // @namespace    makithegreat3o
-// @version      11.3
+// @version      11.4
 // @description  Android-fit Trade Log, Exact UTC Profit, Self-Learning Daily Limits & Co-op Sync
 // @author       makithegreat3o
 // @include      *playstature.com*
@@ -452,11 +452,14 @@
     const prevLoc = JSON.parse(localStorage.getItem('myLoc66') || 'null');
     const trvM = txt.match(/(?:On the road[\s\S]{0,80}?(?:travelling|traveling)\s+to|You['’]re\s+(?:travelling|traveling)\s+to|(?:Travelling|Traveling|En route)\s+to)\s+(Greyhaven|Saltmarsh Harbour|Ironford|Bellmere Spa|Kestrel Crossing)(?:[\s\S]{0,90}?(?:(\d+)\s*m\s*)?(?:(\d+)\s*s)?\s*left)?/i);
     const onTheRoad = /\bOn the road\b/i.test(txt);
-    if (trvM || onTheRoad) {
+        if (trvM || onTheRoad) {
       const destCity = trvM ? trvM[1] : (prevLoc?.city || 'Transit');
       const remMs = (trvM && durMs(0, 0, trvM[2], trvM[3]) > 0) ? durMs(0, 0, trvM[2], trvM[3]) : 60 * 60000;
-      const nextLoc = { state: 'travel', city: destCity, end: now + remMs, ts: now };
-      if (!prevLoc || prevLoc.state !== 'travel' || prevLoc.city !== nextLoc.city) locChanged = true;
+      const vehType = /\b(?:boat|ferry|ship|vessel|sail|sailing|harbour ferry|water)\b/i.test(txt)
+        ? 'boat'
+        : (/\b(?:train|rail|railway|locomotive|station|express train)\b/i.test(txt) ? 'train' : 'car');
+      const nextLoc = { state: 'travel', city: destCity, veh: vehType, end: now + remMs, ts: now };
+      if (!prevLoc || prevLoc.state !== 'travel' || prevLoc.city !== nextLoc.city || prevLoc.veh !== vehType) locChanged = true;
       localStorage.setItem('myLoc66', JSON.stringify(nextLoc));
     } else if (/\bHead home\b|left to buy today|MADE HERE|WANTED HERE/i.test(txt)) {
       const landedCity = mCity || prevLoc?.city || 'City';
@@ -972,10 +975,10 @@
     const pSt = statusMap[partner];
     const partnerFlying = !!(pSt && pSt.state === 'travel' && pSt.end > Date.now());
 
-            if (!document.getElementById('st-coop-anim')) {
+                if (!document.getElementById('st-coop-anim')) {
       const stAnim = document.createElement('style');
       stAnim.id = 'st-coop-anim';
-      stAnim.textContent = '@keyframes stPulse{0%,100%{opacity:1;transform:scale(1);box-shadow:0 0 6px #38bdf8}50%{opacity:.45;transform:scale(.82);box-shadow:0 0 12px #c084fc}}@keyframes stCarDrive{0%,100%{transform:translateX(0);filter:drop-shadow(0 0 4px #38bdf8) drop-shadow(0 0 8px #c084fc)}50%{transform:translateX(3px);filter:drop-shadow(0 0 7px #38bdf8) drop-shadow(0 0 12px #e879f9)}}@keyframes stIconGlow{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5px)}}';
+      stAnim.textContent = '@keyframes stPulse{0%,100%{opacity:1;transform:scale(1);box-shadow:0 0 6px #38bdf8}50%{opacity:.45;transform:scale(.82);box-shadow:0 0 12px #c084fc}}@keyframes stTransitMove{0%,100%{transform:translateX(0);filter:drop-shadow(0 0 4px #38bdf8) drop-shadow(0 0 8px #c084fc)}50%{transform:translateX(3px);filter:drop-shadow(0 0 7px #38bdf8) drop-shadow(0 0 12px #e879f9)}}@keyframes stCityPulse{0%,100%{transform:scale(1);opacity:0.92;filter:drop-shadow(0 0 4px #34d399) drop-shadow(0 0 8px #38bdf8)}50%{transform:scale(1.12);opacity:1;filter:drop-shadow(0 0 7px #34d399) drop-shadow(0 0 12px #c084fc)}}@keyframes stIconGlow{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5px)}}';
       document.head.appendChild(stAnim);
     }
     const syncBox = el('div', 'background:rgba(15,23,42,0.85);border:1px solid rgba(139,92,246,0.45);border-radius:8px;padding:7px 9px;margin-top:8px;');
@@ -984,9 +987,21 @@
     const liveDot = el('span', 'width:7px;height:7px;border-radius:50%;background:#38bdf8;display:inline-block;animation:stPulse 2.2s infinite ease-in-out;flex-shrink:0;');
     titleWrap.append(liveDot, 'Co-op Sync · Watching ' + partner);
     if (partnerFlying) {
-      const carIcon = el('span', 'display:inline-flex;align-items:center;justify-content:center;width:18px;height:15px;flex-shrink:0;animation:stCarDrive 1.6s infinite ease-in-out;');
-      carIcon.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="14" style="overflow:visible;"><defs><linearGradient id="stCarGrad" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="55%" stop-color="#a855f7"/><stop offset="100%" stop-color="#f472b6"/></linearGradient></defs><path d="M5 11l1.8-4.5C7.1 5.7 7.9 5 8.8 5h6.4c.9 0 1.7.7 2 1.5L19 11h1.5c.8 0 1.5.7 1.5 1.5V16c0 .6-.4 1-1 1h-1a2 2 0 1 1-4 0H8a2 2 0 1 1-4 0H3c-.6 0-1-.4-1-1v-3.5C2 11.7 2.7 11 3.5 11H5zm2.2-1h9.6l-1.2-3H8.4l-1.2 3z" fill="url(#stCarGrad)" stroke="#e0f2fe" stroke-width="0.9" stroke-linejoin="round"/><circle cx="6" cy="17" r="1.4" fill="#38bdf8"/><circle cx="18" cy="17" r="1.4" fill="#f472b6"/></svg>';
-      titleWrap.append(carIcon);
+      const veh = pSt.veh || 'car';
+      const vehIcon = el('span', 'display:inline-flex;align-items:center;justify-content:center;width:19px;height:15px;flex-shrink:0;animation:stTransitMove 1.6s infinite ease-in-out;');
+      const gradDef = '<defs><linearGradient id="stVehGrad" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="55%" stop-color="#a855f7"/><stop offset="100%" stop-color="#f472b6"/></linearGradient></defs>';
+      if (veh === 'boat') {
+        vehIcon.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="15" style="overflow:visible;">' + gradDef + '<path d="M4 14l2 4h12l2-4H4zm3-2h10l-1.5-4h-7L7 12zm3-6h4v2h-4V6z" fill="url(#stVehGrad)" stroke="#e0f2fe" stroke-width="0.9" stroke-linejoin="round"/><path d="M2 20c2 1 4 1 6 0s4-1 6 0 4 1 6 0" fill="none" stroke="#38bdf8" stroke-width="1.3" stroke-linecap="round"/></svg>';
+      } else if (veh === 'train') {
+        vehIcon.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="15" style="overflow:visible;">' + gradDef + '<rect x="5" y="3" width="14" height="14" rx="3" fill="url(#stVehGrad)" stroke="#e0f2fe" stroke-width="0.9"/><rect x="7.5" y="5.5" width="9" height="4.5" rx="1" fill="#0f172a"/><circle cx="8.5" cy="13.5" r="1.2" fill="#38bdf8"/><circle cx="15.5" cy="13.5" r="1.2" fill="#f472b6"/><path d="M7 17l-2 4M17 17l2 4M6 19.5h12" stroke="#e0f2fe" stroke-width="1.2" stroke-linecap="round"/></svg>';
+      } else {
+        vehIcon.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="15" style="overflow:visible;">' + gradDef + '<path d="M5 11l1.8-4.5C7.1 5.7 7.9 5 8.8 5h6.4c.9 0 1.7.7 2 1.5L19 11h1.5c.8 0 1.5.7 1.5 1.5V16c0 .6-.4 1-1 1h-1a2 2 0 1 1-4 0H8a2 2 0 1 1-4 0H3c-.6 0-1-.4-1-1v-3.5C2 11.7 2.7 11 3.5 11H5zm2.2-1h9.6l-1.2-3H8.4l-1.2 3z" fill="url(#stVehGrad)" stroke="#e0f2fe" stroke-width="0.9" stroke-linejoin="round"/><circle cx="6" cy="17" r="1.4" fill="#38bdf8"/><circle cx="18" cy="17" r="1.4" fill="#f472b6"/></svg>';
+      }
+      titleWrap.append(vehIcon);
+    } else if (pSt && pSt.state === 'city') {
+      const cityIcon = el('span', 'display:inline-flex;align-items:center;justify-content:center;width:16px;height:15px;flex-shrink:0;animation:stCityPulse 2.2s infinite ease-in-out;');
+      cityIcon.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="14" style="overflow:visible;"><defs><linearGradient id="stCityGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#34d399"/><stop offset="55%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#c084fc"/></linearGradient></defs><path d="M3 21V9l5-3v15H3zm7 0V4l6-2v19h-6zm8 0V11l3-1.5V21h-3z" fill="url(#stCityGrad)" stroke="#ecfdf5" stroke-width="0.85" stroke-linejoin="round"/></svg>';
+      titleWrap.append(cityIcon);
     }
     syncHdr.appendChild(titleWrap);
 
@@ -1044,7 +1059,7 @@
   catTrack.append(scratchPost, cyberOrb, cyberCat);
   flareWrap.appendChild(catTrack);
         const ftr = el('div', 'margin-top:6px;padding-top:5px;border-top:1px solid #374151;display:flex;justify-content:space-between;font-size:10px;color:#9ca3af;');
-    ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v11.3'));
+    ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v11.4'));
   p.append(ftr);
 
   let fastTmr66 = null;
