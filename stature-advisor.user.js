@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         STATURE Price & Route Advisor
 // @namespace    makithegreat3o
-// @version      11.5
+// @version      11.6
 // @description  Android-fit Trade Log, Exact UTC Profit, Self-Learning Daily Limits & Co-op Sync
 // @author       makithegreat3o
 // @include      *playstature.com*
@@ -450,14 +450,17 @@
     localStorage.setItem('sh66', JSON.stringify(held)); localStorage.setItem('st66', JSON.stringify(db)); localStorage.setItem('rt66', JSON.stringify(rt)); updBtn();
              let locChanged = false;
     const prevLoc = JSON.parse(localStorage.getItem('myLoc66') || 'null');
-    const trvM = txt.match(/(?:On the road[\s\S]{0,80}?(?:travelling|traveling)\s+to|You['’]re\s+(?:travelling|traveling)\s+to|(?:Travelling|Traveling|En route)\s+to)\s+(Greyhaven|Saltmarsh Harbour|Ironford|Bellmere Spa|Kestrel Crossing)(?:[\s\S]{0,90}?(?:(\d+)\s*m\s*)?(?:(\d+)\s*s)?\s*left)?/i);
-    const onTheRoad = /\bOn the road\b/i.test(txt);
-        if (trvM || onTheRoad) {
-      const destCity = trvM ? trvM[1] : (prevLoc?.city || 'Transit');
-      const remMs = (trvM && durMs(0, 0, trvM[2], trvM[3]) > 0) ? durMs(0, 0, trvM[2], trvM[3]) : 60 * 60000;
-      const vehType = /\b(?:boat|ferry|ship|vessel|sail|sailing|harbour ferry|water)\b/i.test(txt)
+        const routeBarM = txt.match(/(?:Greyhaven|Saltmarsh Harbour|Ironford|Bellmere Spa|Kestrel Crossing)\s*(?:→|->|to)\s*(Greyhaven|Saltmarsh Harbour|Ironford|Bellmere Spa|Kestrel Crossing)[^\n]{0,60}/i);
+    const trvM = txt.match(/(?:On the road[\s\S]{0,80}?(?:travelling|traveling)\s+to|You['’]re\s+(?:travelling|traveling)\s+to|(?:Travelling|Traveling|En route)\s+to)\s+(Greyhaven|Saltmarsh Harbour|Ironford|Bellmere Spa|Kestrel Crossing)(?:[\s\S]{0,90}?(?:(\d+)\s*m\s*)?(?:(\d+)\s*s)?\s*(?:left|to go))?/i);
+    const goM = txt.match(/(\d+)\s*m\s*(\d+)\s*s\s*to\s*go/i);
+    const onTheRoad = /\bOn the road\b|\bto go\.\s*The page will update when you arrive\b/i.test(txt);
+    if (routeBarM || trvM || onTheRoad) {
+      const destCity = routeBarM ? routeBarM[1] : (trvM ? trvM[1] : (prevLoc?.city || 'Transit'));
+      const remMs = goM ? durMs(0, 0, goM[1], goM[2]) : ((trvM && durMs(0, 0, trvM[2], trvM[3]) > 0) ? durMs(0, 0, trvM[2], trvM[3]) : 60 * 60000);
+      const tripLine = routeBarM ? routeBarM[0] : (trvM ? trvM[0] : '');
+      const vehType = /\b(?:rigid inflatable|speedboat|cabin cruiser|yacht|boat|by sea|sailing)\b/i.test(tripLine)
         ? 'boat'
-        : (/\b(?:train|rail|railway|locomotive|station|express train)\b/i.test(txt) ? 'train' : 'car');
+        : (/\btrain\b/i.test(tripLine) ? 'train' : 'car');
       const nextLoc = { state: 'travel', city: destCity, veh: vehType, end: now + remMs, ts: now };
       if (!prevLoc || prevLoc.state !== 'travel' || prevLoc.city !== nextLoc.city || prevLoc.veh !== vehType) locChanged = true;
       localStorage.setItem('myLoc66', JSON.stringify(nextLoc));
@@ -1059,7 +1062,7 @@
   catTrack.append(scratchPost, cyberOrb, cyberCat);
   flareWrap.appendChild(catTrack);
         const ftr = el('div', 'margin-top:6px;padding-top:5px;border-top:1px solid #374151;display:flex;justify-content:space-between;font-size:10px;color:#9ca3af;');
-    ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v11.5'));
+    ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v11.6'));
   p.append(ftr);
 
   let fastTmr66 = null;
