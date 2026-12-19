@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         STATURE Price & Route Advisor
 // @namespace    makithegreat3o
-// @version      10.9
+// @version      11.2
 // @description  Android-fit Trade Log, Exact UTC Profit, Self-Learning Daily Limits & Co-op Sync
 // @author       makithegreat3o
 // @include      *playstature.com*
@@ -127,8 +127,11 @@
       });
     }
 
-    if (Array.isArray(remote.feed)) {
+        if (Array.isArray(remote.feed)) {
       localStorage.setItem('feed66', JSON.stringify(remote.feed.slice(0, 20)));
+    }
+    if (remote.status && typeof remote.status === 'object') {
+      localStorage.setItem('status66', JSON.stringify(remote.status));
     }
 
     if (changed) {
@@ -159,8 +162,14 @@
             const mergedSt = JSON.parse(localStorage.getItem('st66') || '{}');
             const mergedRt = JSON.parse(localStorage.getItem('rt66') || '{}');
             delete mergedRt._open;
-            const feed = Array.isArray(rec.feed) ? rec.feed : [];
-            feed.unshift({ who: who, msg: pushSummary, ts: now });
+                        const feed = Array.isArray(rec.feed) ? rec.feed : [];
+            if (pushSummary !== '__STATUS__') {
+              feed.unshift({ who: who, msg: pushSummary, ts: now });
+            }
+            const statusObj = (rec.status && typeof rec.status === 'object') ? rec.status : {};
+            const myRole = /foxy/i.test(who) ? 'Foxysaur' : 'Makisaur';
+            const myLoc = JSON.parse(localStorage.getItem('myLoc66') || 'null');
+            if (myLoc) statusObj[myRole] = myLoc;
 
             GM_xmlhttpRequest({
               method: 'PUT',
@@ -172,10 +181,11 @@
               data: JSON.stringify({
                 st: mergedSt,
                 rt: mergedRt,
-                feed: feed.slice(0, 20)
+                feed: feed.slice(0, 20),
+                status: statusObj
               })
             });
-          }
+              }
         } catch (_) {}
       }
     });
@@ -438,38 +448,58 @@
     if ((youHave && +youHave[1] === 0) || /Cargo\s*hold[^\d]{0,20}0\b/i.test(txt)) held = [];
     saveDaily(dy);
     localStorage.setItem('sh66', JSON.stringify(held)); localStorage.setItem('st66', JSON.stringify(db)); localStorage.setItem('rt66', JSON.stringify(rt)); updBtn();
-                const pendingBuy = localStorage.getItem('lastBuyMsg66') || '';
+                        let locChanged = false;
+    const prevLoc = JSON.parse(localStorage.getItem('myLoc66') || 'null');
+    const trvM = txt.match(/(?:Travelling|Traveling|En route)\s+to\s+(Greyhaven|Saltmarsh Harbour|Ironford|Bellmere Spa|Kestrel Crossing)[\s\S]{0,90}?(?:(\d+)\s*m\s*)?(?:(\d+)\s*s)?\s*left/i);
+    if (trvM && durMs(0, 0, trvM[2], trvM[3]) > 0) {
+      const nextLoc = { state: 'travel', city: trvM[1], end: now + durMs(0, 0, trvM[2], trvM[3]), ts: now };
+      if (!prevLoc || prevLoc.state !== 'travel' || prevLoc.city !== nextLoc.city) locChanged = true;
+      localStorage.setItem('myLoc66', JSON.stringify(nextLoc));
+    } else if (prevLoc && prevLoc.state === 'travel' && prevLoc.end <= now) {
+      localStorage.setItem('myLoc66', JSON.stringify({ state: 'city', city: prevLoc.city, end: 0, ts: now }));
+      locChanged = true;
+    }
+
+    const pendingBuy = localStorage.getItem('lastBuyMsg66') || '';
     if (pendingBuy) {
       localStorage.removeItem('lastBuyMsg66');
       cloudSync(pendingBuy);
       return hits;
     }
 
-    const mCity = ['Greyhaven','Saltmarsh Harbour','Ironford','Bellmere Spa','Kestrel Crossing'].find(ct => new RegExp(ct + '\\s+market', 'i').test(txt));
+        const mCity = ['Greyhaven','Saltmarsh Harbour','Ironford','Bellmere Spa','Kestrel Crossing'].find(ct => new RegExp(ct + '\\s+market', 'i').test(txt));
+    if (mCity) {
+      const prevL = JSON.parse(localStorage.getItem('myLoc66') || 'null');
+      if (!prevL || prevL.state !== 'city' || prevL.city !== mCity) {
+        localStorage.setItem('myLoc66', JSON.stringify({ state: 'city', city: mCity, end: 0, ts: now }));
+        locChanged = true;
+      }
+    }
     if (mCity && /left to buy today|MADE HERE|WANTED HERE/i.test(txt)) {
       const cItems = db[mCity] || {};
-            const shortIt = s => s.replace(/^(?:Greyhaven|Refurbished|Counterfeit|Smoked|Machine|Unregistered|Bellmere|Duty-free|Unlicensed)\s+/i, '');
-      const madeArr = (CITY_ITEMS.find(x => x.c === mCity)?.items) || [];
-      const madeNotes = madeArr.filter(it => cItems[it]?.b > 0).map(it => shortIt(it) + ' £' + cItems[it].b.toLocaleString('en-GB'));
-      const summary = madeNotes.length ? ' · Buy ' + madeNotes.join(', ') : '';
-      const msg = getWho() + ' visited ' + mCity + summary;
+      const shortIt = s => s.replace(/^(?:Greyhaven|Refurbished|Counterfeit|Smoked|Machine|Unregistered|Bellmere|Duty-free|Unlicensed)\s+/i, '');
+      const madeArr = (CITY_ITEMS.find(x => x[0] === mCity)?.[1]) || [];
+      const wantArr = [...new Set(R.filter(x => x[2] === mCity).map(x => x[0]))];
+      const madeNotes = madeArr.filter(it => cItems[it]?.b > 0).map(it => {
+        const bStr = 'Buy £' + cItems[it].b.toLocaleString('en-GB');
+        const sStr = cItems[it].s > 0 ? '/Sell £' + cItems[it].s.toLocaleString('en-GB') : '';
+        return shortIt(it) + ' ' + bStr + sStr;
+      });
+      const wantNotes = wantArr.filter(it => cItems[it]?.s > 0).map(it => shortIt(it) + ' Sell £' + cItems[it].s.toLocaleString('en-GB'));
+      const parts = [];
+      if (madeNotes.length) parts.push('Made: ' + madeNotes.join(', '));
+      if (wantNotes.length) parts.push('Wanted: ' + wantNotes.join(', '));
+      const msg = getWho() + ' visited ' + mCity + (parts.length ? ' · ' + parts.join('\n') : '');
       const lastPush = JSON.parse(localStorage.getItem('lastPush66') || '{}');
       if (lastPush.msg !== msg || Date.now() - (lastPush.ts || 0) > 120000) {
         localStorage.setItem('lastPush66', JSON.stringify({ msg, ts: Date.now() }));
         cloudSync(msg);
       }
-      const wantNotes = Object.keys(cItems).filter(it => !madeArr.includes(it) && cItems[it]?.s > 0).sort((a, b) => cItems[b].s - cItems[a].s).map(it => shortIt(it) + ' £' + cItems[it].s.toLocaleString('en-GB'));
-      if (wantNotes.length) {
-        const sMsg = getWho() + ' scouted ' + mCity + ' · Sell ' + wantNotes.join(', ');
-        const lastScout = JSON.parse(localStorage.getItem('lastScout66') || '{}');
-        if (lastScout.msg !== sMsg || Date.now() - (lastScout.ts || 0) > 120000) {
-          localStorage.setItem('lastScout66', JSON.stringify({ msg: sMsg, ts: Date.now() }));
-          cloudSync(sMsg);
-        }
-      }
-      } else {
-        cloudSync('');
-      }
+        } else if (locChanged) {
+      cloudSync('__STATUS__');
+    } else {
+      cloudSync('');
+    }
           return hits;
   }
   function mergeShareCode(raw) {
@@ -529,9 +559,15 @@
   }
 
   const w = el('div', 'position:fixed;top:82px;right:10px;z-index:2147483647;font-family:sans-serif;font-size:12px;'); w.id = 'st-w';
-  const b = el('button', 'background:#111827;color:#34d399;border:2px solid #10b981;padding:6px 12px;border-radius:20px;font-weight:bold;', '🧭 Price & Route');
+        const b = el('button', 'display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(15,23,42,0.46),rgba(30,27,75,0.42),rgba(14,116,144,0.38));background-size:250% 250%;animation:stFlow 8s ease infinite,stBtnBreathe 3.2s ease-in-out infinite;backdrop-filter:blur(6px);color:#7dd3fc;text-shadow:0 0 6px rgba(56,189,248,0.65);border:1.5px solid #38bdf8;padding:4px 9px;border-radius:16px;font-size:10.5px;font-weight:bold;letter-spacing:0.2px;cursor:pointer;');
+  const setPillContent = (labelTxt, isRdy) => {
+    const ringClr = isRdy ? '#fbbf24' : '#38bdf8';
+    const glowClr = isRdy ? 'rgba(251,191,36,0.9)' : 'rgba(56,189,248,0.9)';
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="12" height="12" style="flex-shrink:0;overflow:visible;filter:drop-shadow(0 0 4px ' + glowClr + ');"><circle cx="12" cy="12" r="9.5" fill="rgba(15,23,42,0.6)" stroke="' + ringClr + '" stroke-width="2"/><polygon points="15.8,8.2 13.4,13.4 8.2,15.8 10.6,10.6" fill="#fbbf24" stroke="#fef08a" stroke-width="0.6" stroke-linejoin="round"/><circle cx="12" cy="12" r="1.4" fill="#c084fc"/></svg><span>' + labelTxt + '</span>';
+  };
+  setPillContent('Advisor', false);
       const bgStyle = document.createElement('style');
-            bgStyle.textContent = '@keyframes stFlow{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}@keyframes stGridUp{0%{background-position:0 0}100%{background-position:0 -48px}}@keyframes stRise{0%{transform:translateY(320px);opacity:0}15%{opacity:1}85%{opacity:1}100%{transform:translateY(-60px);opacity:0}}@keyframes stCatPatrol{0%{left:6px;transform:scaleX(1) translateY(0)}18%{left:95px;transform:scaleX(1) translateY(0)}24%{left:128px;transform:scaleX(1) translateY(-14px)}30%{left:162px;transform:scaleX(1) translateY(0)}44%{left:244px;transform:scaleX(1) translateY(0)}47%{left:242px;transform:scaleX(1) translateY(-3px) rotate(-10deg)}50%{left:246px;transform:scaleX(1) translateY(0) rotate(6deg)}53%{left:242px;transform:scaleX(1) translateY(-3px) rotate(-10deg)}56%{left:244px;transform:scaleX(1) translateY(0) rotate(0deg)}60%{left:244px;transform:scaleX(-1) translateY(0)}76%{left:155px;transform:scaleX(-1) translateY(0)}82%{left:120px;transform:scaleX(-1) translateY(-13px)}88%{left:86px;transform:scaleX(-1) translateY(0)}97%{left:6px;transform:scaleX(-1) translateY(0)}100%{left:6px;transform:scaleX(1) translateY(0)}}@keyframes stCatStep{0%,100%{transform:translateY(0px)}50%{transform:translateY(-1.5px)}}@keyframes stLegA{0%,100%{transform:rotate(-26deg)}50%{transform:rotate(26deg)}}@keyframes stLegB{0%,100%{transform:rotate(26deg)}50%{transform:rotate(-26deg)}}@keyframes stTailWag{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(16deg)}}@keyframes stScratchSpark{0%,45%,58%,100%{opacity:0;transform:scale(0.5)}48%,54%{opacity:1;transform:scale(1.25)}}@keyframes stPostShake{0%,45%,58%,100%{transform:rotate(0deg)}48%,54%{transform:rotate(6deg)}51%{transform:rotate(-5deg)}}@keyframes stOrbHop{0%,100%{left:134px;transform:translateY(0)}24%{left:134px;transform:translateY(-6px)}50%{left:126px;transform:translateY(0)}82%{left:126px;transform:translateY(-6px)}}';
+                        bgStyle.textContent = '@keyframes stBtnBreathe{0%,100%{box-shadow:0 0 4px rgba(56,189,248,0.22),inset 0 0 3px rgba(192,132,252,0.12)}50%{box-shadow:0 0 8px rgba(56,189,248,0.42),inset 0 0 6px rgba(192,132,252,0.24)}}@keyframes stBtnBreatheRdy{0%,100%{box-shadow:0 0 4px rgba(251,191,36,0.25),inset 0 0 3px rgba(245,158,11,0.14)}50%{box-shadow:0 0 9px rgba(251,191,36,0.48),inset 0 0 6px rgba(245,158,11,0.26)}}@keyframes stFlow{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}@keyframes stGridUp{0%{background-position:0 0}100%{background-position:0 -48px}}@keyframes stRise{0%{transform:translateY(320px);opacity:0}15%{opacity:1}85%{opacity:1}100%{transform:translateY(-60px);opacity:0}}@keyframes stCatPatrol{0%{left:6px;transform:scaleX(1) translateY(0)}18%{left:95px;transform:scaleX(1) translateY(0)}24%{left:128px;transform:scaleX(1) translateY(-14px)}30%{left:162px;transform:scaleX(1) translateY(0)}44%{left:244px;transform:scaleX(1) translateY(0)}47%{left:242px;transform:scaleX(1) translateY(-3px) rotate(-10deg)}50%{left:246px;transform:scaleX(1) translateY(0) rotate(6deg)}53%{left:242px;transform:scaleX(1) translateY(-3px) rotate(-10deg)}56%{left:244px;transform:scaleX(1) translateY(0) rotate(0deg)}60%{left:244px;transform:scaleX(-1) translateY(0)}76%{left:155px;transform:scaleX(-1) translateY(0)}82%{left:120px;transform:scaleX(-1) translateY(-13px)}88%{left:86px;transform:scaleX(-1) translateY(0)}97%{left:6px;transform:scaleX(-1) translateY(0)}100%{left:6px;transform:scaleX(1) translateY(0)}}@keyframes stCatStep{0%,100%{transform:translateY(0px)}50%{transform:translateY(-1.5px)}}@keyframes stLegA{0%,100%{transform:rotate(-26deg)}50%{transform:rotate(26deg)}}@keyframes stLegB{0%,100%{transform:rotate(26deg)}50%{transform:rotate(-26deg)}}@keyframes stTailWag{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(16deg)}}@keyframes stScratchSpark{0%,45%,58%,100%{opacity:0;transform:scale(0.5)}48%,54%{opacity:1;transform:scale(1.25)}}@keyframes stPostShake{0%,45%,58%,100%{transform:rotate(0deg)}48%,54%{transform:rotate(6deg)}51%{transform:rotate(-5deg)}}@keyframes stOrbHop{0%,100%{left:134px;transform:translateY(0)}24%{left:134px;transform:translateY(-6px)}50%{left:126px;transform:translateY(0)}82%{left:126px;transform:translateY(-6px)}}';
   document.head.appendChild(bgStyle);
 
   const p = el('div', 'display:none;position:relative;background:linear-gradient(135deg,rgba(15,23,42,0.78),rgba(14,116,144,0.62),rgba(30,27,75,0.76),rgba(161,98,7,0.55));background-size:350% 350%;animation:stFlow 9s ease infinite;backdrop-filter:blur(6px);color:#f3f4f6;border:1px solid rgba(251,191,36,0.65);box-shadow:0 0 14px rgba(56,189,248,0.22);padding:10px;border-radius:8px;margin-top:6px;width:315px;max-height:50vh;overflow-y:auto;');
@@ -555,10 +591,15 @@
   p.prepend(flareWrap);
   br.append(srb, sr, se, sc); p.append(sm, sa, st, sq, so, br); w.append(b, p); document.body.appendChild(w);
 
-  function updBtn() {
+      function updBtn() {
     const rdy = Object.values(JSON.parse(localStorage.getItem('tm66') || '{}')).filter(x => x && x.end <= Date.now()).length;
-    b.textContent = rdy ? '🧭 Price & Route (' + rdy + ' READY!)' : '🧭 Price & Route';
-    b.style.borderColor = rdy ? '#fbbf24' : '#10b981'; b.style.color = rdy ? '#fbbf24' : '#34d399';
+    setPillContent(rdy ? rdy + ' PING!' : 'Advisor', !!rdy);
+    b.style.borderColor = rdy ? '#fbbf24' : '#38bdf8';
+    b.style.color = rdy ? '#fde047' : '#7dd3fc';
+    b.style.textShadow = rdy ? '0 0 7px rgba(251,191,36,0.85)' : '0 0 6px rgba(56,189,248,0.65)';
+    b.style.animation = rdy
+      ? 'stFlow 8s ease infinite,stBtnBreatheRdy 2.6s ease-in-out infinite'
+      : 'stFlow 8s ease infinite,stBtnBreathe 3.2s ease-in-out infinite';
   }
 
   srb.onclick = () => goPage('/racing', 'Street Racing|Racing');
@@ -895,22 +936,37 @@
     const isFoxyMe = /foxy/i.test(rawWho);
     const meLabel = isFoxyMe ? 'Foxysaur' : 'Makisaur';
     const partner = isFoxyMe ? 'Makisaur' : 'Foxysaur';
+            const utcStartMs = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate());
     const allFeed = JSON.parse(localStorage.getItem('feed66') || '[]');
-    const seenFeed = {};
+    const seenKey = {};
     const partnerLogs = allFeed.filter(x => {
       if (!x || !x.msg) return false;
-      const entryIsFoxy = /foxy/i.test(x.who || '') || /foxy/i.test(x.msg);
-      if (entryIsFoxy === isFoxyMe) return false;
-      const dedupeKey = x.msg.split(' · ')[0];
-      if (seenFeed[dedupeKey]) return false;
-      seenFeed[dedupeKey] = true;
-            return !x.ts || (Date.now() - x.ts) < 24 * 3600000;
-    }).slice(0, 6);
+      if (x.ts && x.ts < utcStartMs) return false;
+      const buyM = x.msg.match(/^(\w+)\s+bought\s+\d+x\s+([^(]+)/i);
+      if (buyM) {
+        const entryIsFoxy = /foxy/i.test(x.who || '') || /foxy/i.test(buyM[1]);
+        if (entryIsFoxy === isFoxyMe) return false;
+        const bKey = 'buy|' + buyM[1].toLowerCase() + '|' + buyM[2].trim().toLowerCase();
+        if (seenKey[bKey]) return false;
+        seenKey[bKey] = true;
+        return true;
+      }
+      const cityM = x.msg.match(/(Greyhaven|Saltmarsh Harbour|Ironford|Bellmere Spa|Kestrel Crossing)/i);
+      if (!cityM) return false;
+      const cKey = 'city|' + cityM[1].toLowerCase();
+      if (seenKey[cKey]) return false;
+      seenKey[cKey] = true;
+      return true;
+    }).slice(0, 12);
+
+    const statusMap = JSON.parse(localStorage.getItem('status66') || '{}');
+    const pSt = statusMap[partner];
+    const partnerFlying = !!(pSt && pSt.state === 'travel' && pSt.end > Date.now());
 
         if (!document.getElementById('st-coop-anim')) {
       const stAnim = document.createElement('style');
       stAnim.id = 'st-coop-anim';
-      stAnim.textContent = '@keyframes stPulse{0%,100%{opacity:1;transform:scale(1);box-shadow:0 0 6px #38bdf8}50%{opacity:.45;transform:scale(.82);box-shadow:0 0 12px #c084fc}}@keyframes stIconGlow{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5px)}}';
+      stAnim.textContent = '@keyframes stPulse{0%,100%{opacity:1;transform:scale(1);box-shadow:0 0 6px #38bdf8}50%{opacity:.45;transform:scale(.82);box-shadow:0 0 12px #c084fc}}@keyframes stPlaneFly{0%,100%{transform:translate(0,0) rotate(-6deg);filter:drop-shadow(0 0 5px #38bdf8) drop-shadow(0 0 9px #c084fc)}50%{transform:translate(2.5px,-2px) rotate(4deg);filter:drop-shadow(0 0 8px #38bdf8) drop-shadow(0 0 13px #e879f9)}}@keyframes stIconGlow{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5px)}}';
       document.head.appendChild(stAnim);
     }
     const syncBox = el('div', 'background:rgba(15,23,42,0.85);border:1px solid rgba(139,92,246,0.45);border-radius:8px;padding:7px 9px;margin-top:8px;');
@@ -918,6 +974,11 @@
     const titleWrap = el('span', 'color:#c4b5fd;font-weight:700;font-size:11px;display:flex;align-items:center;gap:6px;');
     const liveDot = el('span', 'width:7px;height:7px;border-radius:50%;background:#38bdf8;display:inline-block;animation:stPulse 2.2s infinite ease-in-out;flex-shrink:0;');
     titleWrap.append(liveDot, 'Co-op Sync · Watching ' + partner);
+    if (partnerFlying) {
+      const planeIcon = el('span', 'display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;flex-shrink:0;animation:stPlaneFly 1.8s infinite ease-in-out;');
+      planeIcon.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" style="overflow:visible;"><defs><linearGradient id="stPlaneGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="55%" stop-color="#a855f7"/><stop offset="100%" stop-color="#f472b6"/></linearGradient></defs><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z" fill="url(#stPlaneGrad)" stroke="#e0f2fe" stroke-width="0.9" stroke-linejoin="round"/></svg>';
+      titleWrap.append(planeIcon);
+    }
     syncHdr.appendChild(titleWrap);
 
         const povBtn = el('span', 'background:#312e81;color:#c7d2fe;border:1px solid #6366f1;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;cursor:pointer;', 'POV: ' + meLabel + ' ⇄');
@@ -940,18 +1001,22 @@
       return wrap;
     };
 
-    if (partnerLogs.length) {
+        if (partnerLogs.length) {
       partnerLogs.forEach(item => {
-        const isSell = /scouted|Sell £/i.test(item.msg);
-        const barClr = isSell ? '#38bdf8' : '#c084fc';
-        const txtClr = isSell ? '#bae6fd' : '#e9d5ff';
+        const isBuyLog = /\bbought\s+\d+x\b/i.test(item.msg);
+        const barClr = isBuyLog ? '#fbbf24' : '#c084fc';
         const mins = Math.max(0, Math.floor((Date.now() - (item.ts || 0)) / 60000));
         const agoTxt = mins < 60 ? mins + 'm ago' : Math.floor(mins / 60) + 'h ago';
-                const row = el('div', 'display:flex;justify-content:space-between;align-items:flex-start;gap:6px;font-size:10px;color:' + txtClr + ';padding:3px 0 3px 6px;margin:3px 0;border-left:2px solid ' + barClr + ';line-height:1.35;');
+        const row = el('div', 'display:flex;justify-content:space-between;align-items:flex-start;gap:6px;font-size:10px;padding:3px 0 3px 6px;margin:3px 0;border-left:2px solid ' + barClr + ';line-height:1.35;');
         const leftWrap = el('span', 'display:flex;align-items:flex-start;min-width:0;flex:1;');
-                const dispMsg = item.msg.replace(/^(?:Makisaur|Maki|FoxySlayer|Foxysaur)\s+(?:visited|scouted)\s+/i, '').replace(/Saltmarsh Harbour/gi, 'Saltmarsh').replace(/Kestrel Crossing/gi, 'Kestrel').replace(/Bellmere Spa/gi, 'Bellmere');
-        leftWrap.appendChild(coopNeonIcon(isSell));
-        leftWrap.appendChild(el('span', 'white-space:normal;word-break:break-word;', dispMsg));
+        const cleanMsg = item.msg.replace(/^(?:Makisaur|Maki|FoxySlayer|Foxysaur)\s+(?:visited|scouted)\s+/i, '').replace(/Saltmarsh Harbour/gi, 'Saltmarsh').replace(/Kestrel Crossing/gi, 'Kestrel').replace(/Bellmere Spa/gi, 'Bellmere');
+        leftWrap.appendChild(coopNeonIcon(isBuyLog));
+        const linesWrap = el('span', 'display:flex;flex-direction:column;gap:1px;min-width:0;flex:1;');
+        cleanMsg.split('\n').forEach((ln, idx) => {
+          const lnClr = isBuyLog ? '#fde68a' : (idx === 0 ? '#e9d5ff' : '#38bdf8');
+          linesWrap.appendChild(el('span', 'color:' + lnClr + ';white-space:normal;word-break:break-word;', ln));
+        });
+        leftWrap.appendChild(linesWrap);
         row.appendChild(leftWrap);
         row.appendChild(el('span', 'color:#9ca3af;flex-shrink:0;font-size:9px;', agoTxt));
         syncBox.appendChild(row);
@@ -970,7 +1035,7 @@
   catTrack.append(scratchPost, cyberOrb, cyberCat);
   flareWrap.appendChild(catTrack);
         const ftr = el('div', 'margin-top:6px;padding-top:5px;border-top:1px solid #374151;display:flex;justify-content:space-between;font-size:10px;color:#9ca3af;');
-    ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v10.9'));
+    ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v11.2'));
   p.append(ftr);
 
   let fastTmr66 = null;
