@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         STATURE Price & Route Advisor
 // @namespace    makithegreat3o
-// @version      11.4
+// @version      11.5
 // @description  Android-fit Trade Log, Exact UTC Profit, Self-Learning Daily Limits & Co-op Sync
 // @author       makithegreat3o
 // @include      *playstature.com*
@@ -128,7 +128,7 @@
     }
 
         if (Array.isArray(remote.feed)) {
-      localStorage.setItem('feed66', JSON.stringify(remote.feed.slice(0, 20)));
+      localStorage.setItem('feed66', JSON.stringify(remote.feed.slice(0, 60)));
     }
     if (remote.status && typeof remote.status === 'object') {
       localStorage.setItem('status66', JSON.stringify(remote.status));
@@ -181,7 +181,7 @@
               data: JSON.stringify({
                 st: mergedSt,
                 rt: mergedRt,
-                feed: feed.slice(0, 20),
+                feed: feed.slice(0, 60),
                 status: statusObj
               })
             });
@@ -1059,7 +1059,7 @@
   catTrack.append(scratchPost, cyberOrb, cyberCat);
   flareWrap.appendChild(catTrack);
         const ftr = el('div', 'margin-top:6px;padding-top:5px;border-top:1px solid #374151;display:flex;justify-content:space-between;font-size:10px;color:#9ca3af;');
-    ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v11.4'));
+    ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v11.5'));
   p.append(ftr);
 
   let fastTmr66 = null;
