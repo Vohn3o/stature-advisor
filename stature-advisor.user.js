@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         STATURE Price & Route Advisor
 // @namespace    makithegreat3o
-// @version      11.6
+// @version      11.7
 // @description  Android-fit Trade Log, Exact UTC Profit, Self-Learning Daily Limits & Co-op Sync
 // @author       makithegreat3o
 // @include      *playstature.com*
@@ -316,9 +316,12 @@
               const prevQ = dy.quota[e.it] || { city: e.ct, b: 0, left: DAILY_CAP, ts: now, src: 'log' };
               const nextB = Math.min(DAILY_CAP, (prevQ.b || 0) + e.q);
               dy.quota[e.it] = { city: e.ct, b: nextB, left: Math.max(0, DAILY_CAP - nextB), ts: now, src: prevQ.src || 'log' };
-              const shortBuy = e.it.replace(/^(?:Greyhaven|Counterfeit|Unregistered|Duty-free|Unlicensed)\s+/i, '');
-              localStorage.setItem('lastBuyMsg66', getWho() + ' bought ' + e.q + 'x ' + shortBuy + ' (' + nextB + '/100)');
+                            const shortBuy = e.it.replace(/^(?:Greyhaven|Counterfeit|Unregistered|Duty-free|Unlicensed)\s+/i, '');
+              const bq = JSON.parse(localStorage.getItem('buyQueue66') || '[]');
+              bq.push(getWho() + ' bought ' + e.q + 'x ' + shortBuy + ' (' + nextB + '/100)');
+              localStorage.setItem('buyQueue66', JSON.stringify(bq.slice(-12)));
                       }
+
           }
         } else if (e.act === 'seized') {
           if (open[e.it]) {
@@ -448,9 +451,10 @@
     if ((youHave && +youHave[1] === 0) || /Cargo\s*hold[^\d]{0,20}0\b/i.test(txt)) held = [];
     saveDaily(dy);
     localStorage.setItem('sh66', JSON.stringify(held)); localStorage.setItem('st66', JSON.stringify(db)); localStorage.setItem('rt66', JSON.stringify(rt)); updBtn();
-             let locChanged = false;
+               let locChanged = false;
     const prevLoc = JSON.parse(localStorage.getItem('myLoc66') || 'null');
-        const routeBarM = txt.match(/(?:Greyhaven|Saltmarsh Harbour|Ironford|Bellmere Spa|Kestrel Crossing)\s*(?:→|->|to)\s*(Greyhaven|Saltmarsh Harbour|Ironford|Bellmere Spa|Kestrel Crossing)[^\n]{0,60}/i);
+    const mCity = ['Greyhaven','Saltmarsh Harbour','Ironford','Bellmere Spa','Kestrel Crossing'].find(ct => new RegExp(ct + '\\s+market', 'i').test(txt));
+    const routeBarM = txt.match(/(?:Greyhaven|Saltmarsh Harbour|Ironford|Bellmere Spa|Kestrel Crossing)\s*(?:→|->|to)\s*(Greyhaven|Saltmarsh Harbour|Ironford|Bellmere Spa|Kestrel Crossing)[^\n]{0,60}/i);
     const trvM = txt.match(/(?:On the road[\s\S]{0,80}?(?:travelling|traveling)\s+to|You['’]re\s+(?:travelling|traveling)\s+to|(?:Travelling|Traveling|En route)\s+to)\s+(Greyhaven|Saltmarsh Harbour|Ironford|Bellmere Spa|Kestrel Crossing)(?:[\s\S]{0,90}?(?:(\d+)\s*m\s*)?(?:(\d+)\s*s)?\s*(?:left|to go))?/i);
     const goM = txt.match(/(\d+)\s*m\s*(\d+)\s*s\s*to\s*go/i);
     const onTheRoad = /\bOn the road\b|\bto go\.\s*The page will update when you arrive\b/i.test(txt);
@@ -475,15 +479,14 @@
       locChanged = true;
     }
 
-    const pendingBuy = localStorage.getItem('lastBuyMsg66') || '';
-    if (pendingBuy) {
-      localStorage.removeItem('lastBuyMsg66');
-      cloudSync(pendingBuy);
+    const bqList = JSON.parse(localStorage.getItem('buyQueue66') || '[]');
+    if (bqList.length) {
+      const nextBuyMsg = bqList.shift();
+      localStorage.setItem('buyQueue66', JSON.stringify(bqList));
+      cloudSync(nextBuyMsg);
       return hits;
     }
-
-        const mCity = ['Greyhaven','Saltmarsh Harbour','Ironford','Bellmere Spa','Kestrel Crossing'].find(ct => new RegExp(ct + '\\s+market', 'i').test(txt));
-    if (mCity) {
+          if (mCity) {
       const prevL = JSON.parse(localStorage.getItem('myLoc66') || 'null');
       if (!prevL || prevL.state !== 'city' || prevL.city !== mCity) {
         localStorage.setItem('myLoc66', JSON.stringify({ state: 'city', city: mCity, end: 0, ts: now }));
@@ -902,7 +905,7 @@
         return h;
       };
 
-      if (buy > 0 && sell > 0) {
+            if (buy > 0 && sell > 0) {
         const df = sell - buy, ok = df > 0, col = ok ? '#34d399' : '#f87171';
         const card = el('div', 'background:#1f2937;border-left:4px solid ' + (ok ? '#10b981' : '#ef4444') + ';padding:5px;border-radius:5px;margin-bottom:4px;');
         const row = el('div', 'display:flex;justify-content:space-between;align-items:start;');
@@ -946,37 +949,76 @@
       card.append(hd(), roadEl(c, m));
       return { s: -999999, el: card };
     }).sort((a, b) => b.s - a.s).map(x => x.el));
-  }
-        const rawWho = getWho();
+
+    const prevSync = p.querySelector('#st-sync-box');
+    if (prevSync) prevSync.remove();
+    const rawWho = getWho();
     const isFoxyMe = /foxy/i.test(rawWho);
     const meLabel = isFoxyMe ? 'Foxysaur' : 'Makisaur';
     const partner = isFoxyMe ? 'Makisaur' : 'Foxysaur';
-            const utcStartMs = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate());
+    const utcStartMs = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate());
     const allFeed = JSON.parse(localStorage.getItem('feed66') || '[]');
     const seenKey = {};
-    const partnerLogs = allFeed.filter(x => {
-      if (!x || !x.msg) return false;
-      if (x.ts && x.ts < utcStartMs) return false;
+    const cityMap = {};
+    const partnerBuysByCity = {};
+    const looseBuys = [];
+
+    const itemToCity = rawIt => {
+      const s = rawIt.trim().toLowerCase();
+      if (/textile|electronic|watch/.test(s)) return 'Greyhaven';
+      if (/fish/.test(s)) return 'Saltmarsh Harbour';
+      if (/machine|gun/.test(s)) return 'Ironford';
+      if (/wine/.test(s)) return 'Bellmere Spa';
+      if (/tobacco|pharma/.test(s)) return 'Kestrel Crossing';
+      return '';
+    };
+
+    allFeed.forEach(x => {
+      if (!x || !x.msg) return;
+      if (x.ts && x.ts < utcStartMs) return;
       const buyM = x.msg.match(/^(\w+)\s+bought\s+\d+x\s+([^(]+)/i);
       if (buyM) {
         const entryIsFoxy = /foxy/i.test(x.who || '') || /foxy/i.test(buyM[1]);
-        if (entryIsFoxy === isFoxyMe) return false;
+        if (entryIsFoxy === isFoxyMe) return;
         const bKey = 'buy|' + buyM[1].toLowerCase() + '|' + buyM[2].trim().toLowerCase();
-        if (seenKey[bKey]) return false;
+        if (seenKey[bKey]) return;
         seenKey[bKey] = true;
-        return true;
+        const origCity = itemToCity(buyM[2]);
+        if (origCity) {
+          partnerBuysByCity[origCity] = partnerBuysByCity[origCity] || [];
+          partnerBuysByCity[origCity].push(x);
+        } else {
+          looseBuys.push(x);
+        }
+        return;
       }
       const cityM = x.msg.match(/(Greyhaven|Saltmarsh Harbour|Ironford|Bellmere Spa|Kestrel Crossing)/i);
-      if (!cityM) return false;
-      const cKey = 'city|' + cityM[1].toLowerCase();
-      if (seenKey[cKey]) return false;
+      if (!cityM) return;
+      const cName = cityM[1].toLowerCase().replace(/\b\w/g, ch => ch.toUpperCase());
+      const cKey = 'city|' + cName.toLowerCase();
+      if (seenKey[cKey]) return;
       seenKey[cKey] = true;
-      return true;
-    }).slice(0, 12);
+      cityMap[cName] = x;
+    });
+
+    const orderedLogs = [];
+    Object.values(cityMap).forEach(cEntry => {
+      orderedLogs.push(cEntry);
+      const m = cEntry.msg.match(/(Greyhaven|Saltmarsh Harbour|Ironford|Bellmere Spa|Kestrel Crossing)/i);
+      const cName = m ? m[1].toLowerCase().replace(/\b\w/g, ch => ch.toUpperCase()) : '';
+      if (cName && partnerBuysByCity[cName]) {
+        partnerBuysByCity[cName].forEach(bEntry => orderedLogs.push(bEntry));
+        delete partnerBuysByCity[cName];
+      }
+    });
+    Object.values(partnerBuysByCity).forEach(arr => arr.forEach(bEntry => orderedLogs.push(bEntry)));
+    looseBuys.forEach(bEntry => orderedLogs.push(bEntry));
+    const partnerLogs = orderedLogs.slice(0, 14);
 
     const statusMap = JSON.parse(localStorage.getItem('status66') || '{}');
     const pSt = statusMap[partner];
-    const partnerFlying = !!(pSt && pSt.state === 'travel' && pSt.end > Date.now());
+    const partnerIdle = !!(pSt && pSt.ts && (Date.now() - pSt.ts > 15 * 60000));
+    const partnerFlying = !!(pSt && !partnerIdle && pSt.state === 'travel' && pSt.end > Date.now());
 
                 if (!document.getElementById('st-coop-anim')) {
       const stAnim = document.createElement('style');
@@ -984,7 +1026,8 @@
       stAnim.textContent = '@keyframes stPulse{0%,100%{opacity:1;transform:scale(1);box-shadow:0 0 6px #38bdf8}50%{opacity:.45;transform:scale(.82);box-shadow:0 0 12px #c084fc}}@keyframes stTransitMove{0%,100%{transform:translateX(0);filter:drop-shadow(0 0 4px #38bdf8) drop-shadow(0 0 8px #c084fc)}50%{transform:translateX(3px);filter:drop-shadow(0 0 7px #38bdf8) drop-shadow(0 0 12px #e879f9)}}@keyframes stCityPulse{0%,100%{transform:scale(1);opacity:0.92;filter:drop-shadow(0 0 4px #34d399) drop-shadow(0 0 8px #38bdf8)}50%{transform:scale(1.12);opacity:1;filter:drop-shadow(0 0 7px #34d399) drop-shadow(0 0 12px #c084fc)}}@keyframes stIconGlow{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5px)}}';
       document.head.appendChild(stAnim);
     }
-    const syncBox = el('div', 'background:rgba(15,23,42,0.85);border:1px solid rgba(139,92,246,0.45);border-radius:8px;padding:7px 9px;margin-top:8px;');
+        const syncBox = el('div', 'background:rgba(15,23,42,0.85);border:1px solid rgba(139,92,246,0.45);border-radius:8px;padding:7px 9px;margin-top:8px;');
+    syncBox.id = 'st-sync-box';
     const syncHdr = el('div', 'display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;');
     const titleWrap = el('span', 'color:#c4b5fd;font-weight:700;font-size:11px;display:flex;align-items:center;gap:6px;');
     const liveDot = el('span', 'width:7px;height:7px;border-radius:50%;background:#38bdf8;display:inline-block;animation:stPulse 2.2s infinite ease-in-out;flex-shrink:0;');
@@ -1001,14 +1044,19 @@
         vehIcon.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="15" style="overflow:visible;">' + gradDef + '<path d="M5 11l1.8-4.5C7.1 5.7 7.9 5 8.8 5h6.4c.9 0 1.7.7 2 1.5L19 11h1.5c.8 0 1.5.7 1.5 1.5V16c0 .6-.4 1-1 1h-1a2 2 0 1 1-4 0H8a2 2 0 1 1-4 0H3c-.6 0-1-.4-1-1v-3.5C2 11.7 2.7 11 3.5 11H5zm2.2-1h9.6l-1.2-3H8.4l-1.2 3z" fill="url(#stVehGrad)" stroke="#e0f2fe" stroke-width="0.9" stroke-linejoin="round"/><circle cx="6" cy="17" r="1.4" fill="#38bdf8"/><circle cx="18" cy="17" r="1.4" fill="#f472b6"/></svg>';
       }
       titleWrap.append(vehIcon);
-    } else if (pSt && pSt.state === 'city') {
-      const cityIcon = el('span', 'display:inline-flex;align-items:center;justify-content:center;width:16px;height:15px;flex-shrink:0;animation:stCityPulse 2.2s infinite ease-in-out;');
+    } else if (pSt && (pSt.state === 'city' || pSt.state === 'travel')) {
+      const cityIcon = el('span', 'display:inline-flex;align-items:center;justify-content:center;width:16px;height:15px;flex-shrink:0;' + (partnerIdle ? 'opacity:0.45;filter:grayscale(0.6);' : 'animation:stCityPulse 2.2s infinite ease-in-out;'));
       cityIcon.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="14" style="overflow:visible;"><defs><linearGradient id="stCityGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#34d399"/><stop offset="55%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#c084fc"/></linearGradient></defs><path d="M3 21V9l5-3v15H3zm7 0V4l6-2v19h-6zm8 0V11l3-1.5V21h-3z" fill="url(#stCityGrad)" stroke="#ecfdf5" stroke-width="0.85" stroke-linejoin="round"/></svg>';
       titleWrap.append(cityIcon);
+            if (partnerIdle) {
+        const zzzIcon = el('span', 'display:inline-flex;align-items:center;justify-content:center;width:15px;height:14px;flex-shrink:0;');
+        zzzIcon.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="13" style="overflow:visible;filter:drop-shadow(0 0 4px #38bdf8) drop-shadow(0 0 7px #c084fc);"><path d="M4 13h5l-5 6h5" fill="none" stroke="#38bdf8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 8h6l-6 7h6" fill="none" stroke="#a855f7" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 3h4l-4 4h4" fill="none" stroke="#f472b6" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        titleWrap.append(zzzIcon);
+      }
     }
     syncHdr.appendChild(titleWrap);
 
-        const povBtn = el('span', 'background:#312e81;color:#c7d2fe;border:1px solid #6366f1;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;cursor:pointer;', 'POV: ' + meLabel + ' ⇄');
+    const povBtn = el('span', 'background:#312e81;color:#c7d2fe;border:1px solid #6366f1;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;cursor:pointer;', 'POV: ' + meLabel + ' ⇄');
     povBtn.onclick = (e) => {
       e.stopPropagation();
       localStorage.setItem('who66', partner);
@@ -1017,7 +1065,7 @@
     syncHdr.appendChild(povBtn);
     syncBox.appendChild(syncHdr);
 
-        const coopNeonIcon = (isSell) => {
+    const coopNeonIcon = (isSell) => {
       const clr = isSell ? '#38bdf8' : '#c084fc';
       const glow = isSell ? 'rgba(56,189,248,0.95)' : 'rgba(192,132,252,0.95)';
       const paths = isSell
@@ -1028,13 +1076,14 @@
       return wrap;
     };
 
-        if (partnerLogs.length) {
+    if (partnerLogs.length) {
       partnerLogs.forEach(item => {
         const isBuyLog = /\bbought\s+\d+x\b/i.test(item.msg);
         const barClr = isBuyLog ? '#fbbf24' : '#c084fc';
+        const indentCss = isBuyLog ? 'margin-left:10px;' : '';
         const mins = Math.max(0, Math.floor((Date.now() - (item.ts || 0)) / 60000));
         const agoTxt = mins < 60 ? mins + 'm ago' : Math.floor(mins / 60) + 'h ago';
-        const row = el('div', 'display:flex;justify-content:space-between;align-items:flex-start;gap:6px;font-size:10px;padding:3px 0 3px 6px;margin:3px 0;border-left:2px solid ' + barClr + ';line-height:1.35;');
+        const row = el('div', 'display:flex;justify-content:space-between;align-items:flex-start;gap:6px;font-size:10px;padding:3px 0 3px 6px;margin:3px 0;' + indentCss + 'border-left:2px solid ' + barClr + ';line-height:1.35;');
         const leftWrap = el('span', 'display:flex;align-items:flex-start;min-width:0;flex:1;');
         const cleanMsg = item.msg.replace(/^(?:Makisaur|Maki|FoxySlayer|Foxysaur)\s+(?:visited|scouted)\s+/i, '').replace(/Saltmarsh Harbour/gi, 'Saltmarsh').replace(/Kestrel Crossing/gi, 'Kestrel').replace(/Bellmere Spa/gi, 'Bellmere');
         leftWrap.appendChild(coopNeonIcon(isBuyLog));
@@ -1051,7 +1100,10 @@
     } else {
       syncBox.appendChild(el('div', 'font-size:10px;color:#9ca3af;', 'No recent updates from ' + partner + ' yet'));
     }
-    p.appendChild(syncBox);
+    const ftrEl = p.querySelector('#st-ftr');
+    if (ftrEl) p.insertBefore(syncBox, ftrEl);
+    else p.appendChild(syncBox);
+  }
         const catTrack = el('div', 'position:absolute;top:152px;left:0;width:100%;height:38px;overflow:hidden;pointer-events:none;');
   const scratchPost = el('div', 'position:absolute;right:6px;bottom:1px;width:34px;height:30px;transform-origin:17px 28px;pointer-events:none;animation:stPostShake 12s linear infinite;');
   scratchPost.innerHTML = '<svg viewBox="0 0 38 32" width="34" height="30" style="overflow:visible;filter:drop-shadow(0 0 4px rgba(192,132,252,0.85));"><rect x="10" y="24" width="14" height="4" rx="2" fill="rgba(15,23,42,0.65)" stroke="#fbbf24" stroke-width="1.6"/><path d="M14 24 V9 A3 3 0 0 1 20 9 V24" fill="rgba(15,23,42,0.65)" stroke="#c084fc" stroke-width="1.6"/><path d="M15 11 Q17 12 19 11 M15 14 Q17 15 19 14 M15 17 Q17 18 19 17 M15 20 Q17 21 19 20" fill="none" stroke="#a855f7" stroke-width="1.1" stroke-linecap="round"/><g style="transform-origin:17px 14px;animation:stScratchSpark 12s linear infinite;"><path d="M7 10 L8 12.5 L10.5 13.5 L8 14.5 L7 17 L6 14.5 L3.5 13.5 L6 12.5 Z" fill="#fef08a" stroke="#fbbf24" stroke-width="0.6"/><path d="M24 7 L24.8 9 L26.8 9.8 L24.8 10.6 L24 12.6 L23.2 10.6 L21.2 9.8 L23.2 9 Z" fill="#fef08a" stroke="#fbbf24" stroke-width="0.6"/><line x1="27" y1="15" x2="31" y2="9" stroke="#fde047" stroke-width="1.3" stroke-linecap="round"/><line x1="29.5" y1="16.5" x2="33.5" y2="10.5" stroke="#fde047" stroke-width="1.3" stroke-linecap="round"/><line x1="32" y1="18" x2="35.5" y2="12.5" stroke="#fde047" stroke-width="1.3" stroke-linecap="round"/></g></svg>';
@@ -1061,8 +1113,9 @@
   cyberCat.innerHTML = '<svg viewBox="0 0 44 32" width="38" height="28" style="overflow:visible;animation:stCatStep 0.36s ease-in-out infinite;filter:drop-shadow(0 0 4px rgba(56,189,248,0.9)) drop-shadow(0 0 6px rgba(192,132,252,0.55));"><defs><linearGradient id="stCatGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="55%" stop-color="#67e8f9"/><stop offset="100%" stop-color="#c084fc"/></linearGradient></defs><g style="transform-origin:11px 16px;animation:stTailWag 0.6s ease-in-out infinite;"><path d="M11 16 C6 15 4 10 5 6 C5.5 4 7.5 4 7.5 6 C7.5 9 9 12 12 13" fill="rgba(15,23,42,0.55)" stroke="url(#stCatGrad)" stroke-width="1.7" stroke-linecap="round"/></g><path d="M14 21 L12 25 L10 26" fill="none" stroke="#a855f7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="transform-origin:14px 21px;animation:stLegB 0.36s ease-in-out infinite;"/><path d="M25 21 L27 25 L29 25.5" fill="none" stroke="#a855f7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="transform-origin:25px 21px;animation:stLegA 0.36s ease-in-out infinite;"/><path d="M11 16 C11 13 15 12 21 13 C23 10 25 9 26 6 L28 9.5 C29.5 9 30.5 8 31.5 6.5 L32 10.5 C34 12 34.5 15 32.5 17 C31 18.5 28.5 18.5 27 18 C25 20.5 20 21.5 15 20.5 C12.5 20 11 18 11 16 Z" fill="rgba(15,23,42,0.62)" stroke="url(#stCatGrad)" stroke-width="1.7" stroke-linejoin="round"/><circle cx="30.5" cy="13.5" r="1.2" fill="#38bdf8"/><circle cx="27.5" cy="14" r="1" fill="#67e8f9"/><path d="M17 15 Q19 16.5 21 15" fill="none" stroke="#38bdf8" stroke-width="1.2" stroke-linecap="round"/><path d="M16 20.5 L15 25.5 L17.5 26" fill="none" stroke="url(#stCatGrad)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="transform-origin:16px 20.5px;animation:stLegA 0.36s ease-in-out infinite;"/><path d="M26 19.5 L29 23.5 L31.5 24" fill="none" stroke="url(#stCatGrad)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="transform-origin:26px 19.5px;animation:stLegB 0.36s ease-in-out infinite;"/></svg>';
   catTrack.append(scratchPost, cyberOrb, cyberCat);
   flareWrap.appendChild(catTrack);
-        const ftr = el('div', 'margin-top:6px;padding-top:5px;border-top:1px solid #374151;display:flex;justify-content:space-between;font-size:10px;color:#9ca3af;');
-    ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v11.6'));
+          const ftr = el('div', 'margin-top:6px;padding-top:5px;border-top:1px solid #374151;display:flex;justify-content:space-between;font-size:10px;color:#9ca3af;');
+  ftr.id = 'st-ftr';
+  ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v11.7'));
   p.append(ftr);
 
   let fastTmr66 = null;
