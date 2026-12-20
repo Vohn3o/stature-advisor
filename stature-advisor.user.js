@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         STATURE Price & Route Advisor
 // @namespace    makithegreat3o
-// @version      13.3
+// @version      13.4
 // @description  Android-fit Trade Log, Exact UTC Profit, Self-Learning Daily Limits & Co-op Sync
 // @author       makithegreat3o
 // @include      *playstature.com*
@@ -633,8 +633,8 @@
   p.prepend(flareWrap);
   br.append(srb, sr, se, sc); p.append(sm, sa, st, sq, so, br); w.append(b, p); document.body.appendChild(w);
 
-      let lastSeenChatTs66 = +(localStorage.getItem('stLastChatTs66') || 0), hasUnreadChat66 = false; const buzzChat66 = () => { try { if (navigator.vibrate) navigator.vibrate([80, 50, 80]); } catch {} };
-      function updBtn() {
+          let lastSeenChatTs66 = +(localStorage.getItem('stLastChatTs66') || 0), hasUnreadChat66 = false, trvMuted66 = localStorage.getItem('trvMute66') === '1', trvAlarmDone66 = localStorage.getItem('trvAlarmDone66') || '', trvTmr66 = null, trvTmrId66 = ''; const buzzChat66 = () => { try { if (navigator.vibrate) navigator.vibrate([80, 50, 80]); } catch {} }; const unlockAudio66 = () => { try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch {} try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; const ctx = window._stAc66 || (window._stAc66 = new AC()); if (ctx.state === 'suspended') ctx.resume(); return ctx; } catch { return null; } }; const setBgHold66 = (on) => { try { let a = window._stBgAud66; if (!a) { a = window._stBgAud66 = new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA'); a.loop = true; a.volume = 0.01; } if (on && !trvMuted66) { if (a.paused) a.play().catch(() => {}); } else if (!a.paused) a.pause(); } catch {} }; const playArrivalAlarm66 = (force, city) => { if (!force && trvMuted66) return; setBgHold66(false); try { if (navigator.vibrate) navigator.vibrate([300, 100, 300, 100, 400]); } catch {} try { if ('Notification' in window && Notification.permission === 'granted') new Notification('STATURE: Arrived!', { body: 'You arrived in ' + (city || 'your destination') + '!', tag: 'st-arrival-66', renotify: true, vibrate: [300, 100, 300, 100, 400] }); } catch {} const ctx = unlockAudio66(); if (!ctx) return; [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => { try { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f, ctx.currentTime + i * 0.11); g.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.11); g.gain.exponentialRampToValueAtTime(0.32, ctx.currentTime + i * 0.11 + 0.02); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.11 + 0.38); o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + i * 0.11); o.stop(ctx.currentTime + i * 0.11 + 0.4); } catch {} }); }; const checkArrival66 = () => { const loc = JSON.parse(localStorage.getItem('myLoc66') || 'null'); if (!loc || loc.state !== 'travel' || !loc.end) { setBgHold66(false); return; } const leftMs = loc.end - Date.now(), tripId = loc.city + '|' + loc.end; if (leftMs > 0) { setBgHold66(true); if (trvTmrId66 !== tripId) { trvTmrId66 = tripId; clearTimeout(trvTmr66); trvTmr66 = setTimeout(checkArrival66, leftMs + 50); } return; } setBgHold66(false); if (trvAlarmDone66 !== tripId) { trvAlarmDone66 = tripId; localStorage.setItem('trvAlarmDone66', tripId); playArrivalAlarm66(false, loc.city); } }; document.addEventListener('touchstart', unlockAudio66, { passive: true }); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkArrival66(); });
+    function updBtn() {
           const rdy = Object.values(JSON.parse(localStorage.getItem('tm66') || '{}')).filter(x => x && x.end <= Date.now()).length;
           setPillContent(rdy ? rdy + ' PING!' : 'Advisor', !!rdy);
     b.style.borderColor = rdy ? '#fbbf24' : '#38bdf8';
@@ -790,8 +790,8 @@
       holdWrap.append(el('div', 'color:#94a3b8;font-size:10px;', '📦 Hold: 0 · Auto-scanning'));
     }
 
-    box.append(top, dpRow, holdWrap);
-    sa.appendChild(box);
+          const myLocNow = JSON.parse(localStorage.getItem('myLoc66') || 'null'), trvLeft = (myLocNow && myLocNow.state === 'travel') ? fmtLeft(myLocNow.end) : '', trvRow = el('div', 'display:flex;justify-content:space-between;align-items:center;gap:6px;border-top:1px solid rgba(255,255,255,0.14);padding-top:4px;margin-top:2px;'), trvTxt = el('span', 'display:inline-flex;align-items:center;gap:5px;color:' + (trvLeft ? '#38bdf8' : (myLocNow?.state === 'travel' ? '#34d399' : '#f472b6')) + ';font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'), trvIco = trvLeft ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;filter:drop-shadow(0 0 3px #38bdf8)"><path d="M5 19L9 5M19 19L15 5M12 7v3M12 14v3"/></svg>' : (myLocNow?.state === 'travel' ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;filter:drop-shadow(0 0 3px #34d399)"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>' : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f472b6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;filter:drop-shadow(0 0 3px #f472b6)"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>'), trvBtns = el('span', 'display:inline-flex;align-items:center;gap:4px;flex-shrink:0;'), tstBtn = el('button', 'height:15px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;background:rgba(56,189,248,0.22);color:#7dd3fc;border:1px solid rgba(56,189,248,0.65);border-radius:4px;padding:0 5px;font-size:8.5px;font-weight:bold;line-height:1;cursor:pointer;', 'Test'), mutBtn = el('button', 'height:15px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;background:rgba(15,23,42,0.55);border:1px solid ' + (trvMuted66 ? 'rgba(248,113,113,0.65)' : 'rgba(52,211,153,0.65)') + ';border-radius:4px;padding:0 5px;cursor:pointer;'); trvTxt.innerHTML = trvIco + '<span style="font-size:10.5px;line-height:1">' + (trvLeft ? 'To ' + myLocNow.city + ': ' + trvLeft : (myLocNow?.state === 'travel' ? 'Arrived: ' + myLocNow.city : 'In ' + (myLocNow?.city || 'City'))) + '</span>'; mutBtn.innerHTML = trvMuted66 ? '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 3px #f87171)"><path d="M11 5L6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6"/></svg>' : '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 3px #34d399)"><path d="M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>'; tstBtn.onclick = (e) => { e.stopPropagation(); playArrivalAlarm66(true); }; mutBtn.onclick = (e) => { e.stopPropagation(); trvMuted66 = !trvMuted66; localStorage.setItem('trvMute66', trvMuted66 ? '1' : '0'); render(); }; trvBtns.append(tstBtn, mutBtn); trvRow.append(trvTxt, trvBtns); box.append(top, dpRow, holdWrap, trvRow);
+      sa.appendChild(box);
 
     st.replaceChildren();
     const entries = Object.entries(JSON.parse(localStorage.getItem('tm66') || '{}'));
@@ -1138,7 +1138,7 @@
 
     const chatList = el('div', 'max-height:110px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding:3px 2px;margin-bottom:5px;');
     const msgs = JSON.parse(localStorage.getItem('chat66') || '[]').slice(-15);
-        const lm66 = msgs[msgs.length - 1]; if (lm66 && lm66.ts > lastSeenChatTs66) { if (lm66.who !== getWho() && p.style.display === 'none') { hasUnreadChat66 = true; buzzChat66(); updBtn(); } else if (p.style.display === 'block') { lastSeenChatTs66 = lm66.ts; localStorage.setItem('stLastChatTs66', String(lastSeenChatTs66)); hasUnreadChat66 = false; } }
+                  const lm66 = msgs[msgs.length - 1]; if (lm66 && lm66.ts > lastSeenChatTs66) { if (lm66.who !== getWho() && p.style.display === 'none') { if (!hasUnreadChat66) { buzzChat66(); if (!trvMuted66) { const cCtx = unlockAudio66(); if (cCtx) [659.25, 880].forEach((f, i) => { try { const o = cCtx.createOscillator(), g = cCtx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f, cCtx.currentTime + i * 0.09); g.gain.setValueAtTime(0.001, cCtx.currentTime + i * 0.09); g.gain.exponentialRampToValueAtTime(0.22, cCtx.currentTime + i * 0.09 + 0.015); g.gain.exponentialRampToValueAtTime(0.001, cCtx.currentTime + i * 0.09 + 0.24); o.connect(g); g.connect(cCtx.destination); o.start(cCtx.currentTime + i * 0.09); o.stop(cCtx.currentTime + i * 0.09 + 0.26); } catch {} }); } } hasUnreadChat66 = true; updBtn(); } else if (p.style.display === 'block') { lastSeenChatTs66 = lm66.ts; localStorage.setItem('stLastChatTs66', String(lastSeenChatTs66)); hasUnreadChat66 = false; } }
       if (msgs.length) {
       msgs.forEach(m => {
         const mine = (/foxy/i.test(m.who || '')) === isFoxyMe;
@@ -1206,8 +1206,8 @@
     flareWrap.appendChild(catTrack);
               const ftr = el('div', 'margin-top:6px;padding-top:5px;border-top:1px solid #374151;display:flex;justify-content:space-between;font-size:10px;color:#9ca3af;');
   ftr.id = 'st-ftr';
-  ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v13.3'));
-  p.append(ftr);
+     ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v13.4'));
+    p.append(ftr);
 
   let lastUrl66 = location.href;
   let fastTmr66 = null;
@@ -1249,6 +1249,6 @@
     }).observe(document.body, { childList: true, subtree: true });
   }
   setTimeout(scan, 1000);
-      setInterval(() => { if (document.activeElement?.tagName === 'INPUT') return; if (p.style.display === 'block' && p.scrollTop < 120) render(); else if (p.style.display !== 'block') scan(); }, 2500);
+          setInterval(() => { checkArrival66(); if (document.activeElement?.tagName === 'INPUT') return; if (p.style.display === 'block' && p.scrollTop < 120) render(); else if (p.style.display !== 'block') scan(); }, 1000);
     setInterval(() => { if (p.style.display === 'none' && document.activeElement?.tagName !== 'INPUT') { cloudSync(''); setTimeout(render, 800); } }, 6000);
 })();
