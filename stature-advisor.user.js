@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         STATURE Price & Route Advisor
 // @namespace    makithegreat3o
-// @version      13.4
+// @version      13.6
 // @description  Android-fit Trade Log, Exact UTC Profit, Self-Learning Daily Limits & Co-op Sync
 // @author       makithegreat3o
 // @include      *playstature.com*
@@ -168,7 +168,7 @@
             const mergedRt = JSON.parse(localStorage.getItem('rt66') || '{}');
             delete mergedRt._open;
             const feed = Array.isArray(rec.feed) ? rec.feed : [];
-            if (pushSummary && pushSummary !== '__STATUS__' && pushSummary !== '__CHAT__') {
+            if (pushSummary && pushSummary !== '__STATUS__' && pushSummary !== '__CHAT__' && pushSummary !== '__POLL__') {
               feed.unshift({ who: who, msg: pushSummary, ts: now });
             }
             let chatArr = Array.isArray(rec.chat) ? rec.chat : [];
@@ -197,7 +197,7 @@
                                 chat: chatArr,
                 petPing: JSON.parse(localStorage.getItem('petOut66') || 'null') || rec.petPing || null
                             }),
-              onload: function() { localStorage.removeItem('chatOutbox66'); }
+            onload: function() { localStorage.removeItem('chatOutbox66'); localStorage.removeItem('petOut66'); }
             });
           }
         } catch (_) {}
@@ -277,7 +277,7 @@
 
     localStorage.setItem('tm66', JSON.stringify(tm));
   }
-      function scan() {
+    if (sessionStorage.getItem('stGoHeist66')) { let ht = 0; const hiv = setInterval(() => { const hb = [...document.querySelectorAll('button,a,[role="tab"]')].find(x => /^Heists$/i.test((x.textContent || '').trim())); if (hb) { sessionStorage.removeItem('stGoHeist66'); hb.click(); clearInterval(hiv); } else if (++ht > 80) { sessionStorage.removeItem('stGoHeist66'); clearInterval(hiv); } }, 30); } function scan() {
     const txt = getTxt(), db = JSON.parse(localStorage.getItem('st66') || '{}'), rt = JSON.parse(localStorage.getItem('rt66') || '{}'), dy = loadDaily(), now = Date.now();
     let held = JSON.parse(localStorage.getItem('sh66') || '[]'), hits = 0, logs = [];
     scanTimers(txt);
@@ -613,11 +613,11 @@
 
   const p = el('div', 'display:none;position:relative;background:linear-gradient(135deg,rgba(15,23,42,0.78),rgba(14,116,144,0.62),rgba(30,27,75,0.76),rgba(161,98,7,0.55));background-size:350% 350%;animation:stFlow 9s ease infinite;backdrop-filter:blur(6px);color:#f3f4f6;border:1px solid rgba(251,191,36,0.65);box-shadow:0 0 14px rgba(56,189,248,0.22);padding:10px;border-radius:8px;margin-top:6px;width:315px;max-height:50vh;overflow-y:auto;');
       const sm = el('div', 'display:none;margin-bottom:6px;'), sa = el('div', 'position:sticky;top:0px;z-index:10;margin-bottom:6px;'), st = el('div', 'margin-bottom:6px;'), sq = el('div', 'margin-bottom:6px;'), so = el('div', 'font-size:11px;margin-bottom:8px;'), br = el('div', 'display:flex;gap:5px;');
-    const srb = el('button', 'flex:1;background:#d97706;color:#fff;border:none;border-radius:4px;padding:6px;font-weight:bold;', '🏁 SR');
-  const sr = el('button', 'flex:1;background:#059669;color:#fff;border:none;border-radius:4px;padding:6px;font-weight:bold;', 'Scan');
-  const se = el('button', 'flex:1;background:#2563eb;color:#fff;border:none;border-radius:4px;padding:6px;font-weight:bold;', 'Share');
-  const sc = el('button', 'flex:1;background:#374151;color:#fff;border:none;border-radius:4px;padding:6px;font-weight:bold;', 'Clear');
-            const flareWrap = el('div', 'position:sticky;top:0;left:0;width:100%;height:0;pointer-events:none;z-index:2;overflow:visible;');
+    const srb = Object.assign(el('button', 'flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;background:#e11d48;color:#fff;border:none;border-radius:4px;padding:6px;font-weight:bold;'), { innerHTML: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M2 10c3-3 7-3 10 0 3-3 7-3 10 0v3c0 3-3 5-6 5-2 0-3.2-1-4-2.5-.8 1.5-2 2.5-4 2.5-3 0-6-2-6-5v-3z"/><circle cx="7.5" cy="12.5" r="1.5" fill="#fff"/><circle cx="16.5" cy="12.5" r="1.5" fill="#fff"/></svg><span>Heist</span>' });
+    const sr = Object.assign(el('button', 'flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;background:#059669;color:#fff;border:none;border-radius:4px;padding:6px;font-weight:bold;'), { innerHTML: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="3" x2="12" y2="12"/></svg><span>Scan</span>' });
+    const se = Object.assign(el('button', 'flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;background:#2563eb;color:#fff;border:none;border-radius:4px;padding:6px;font-weight:bold;'), { innerHTML: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg><span>Share</span>' });
+     const sc = Object.assign(el('button', 'flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;background:#374151;color:#fff;border:none;border-radius:4px;padding:6px;font-weight:bold;'), { innerHTML: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><span>Clear</span>' });
+    const flareWrap = el('div', 'position:sticky;top:0;left:0;width:100%;height:0;pointer-events:none;z-index:2;overflow:visible;');
   flareWrap.append(el('div', 'position:absolute;top:-10px;left:-10px;width:335px;height:400px;background-image:linear-gradient(rgba(56,189,248,0.06) 1px,transparent 1px),linear-gradient(90deg,rgba(251,191,36,0.05) 1px,transparent 1px);background-size:24px 24px;animation:stGridUp 2.8s linear infinite;'));
   [
     ['12%', '2px', '42px', 'linear-gradient(to top,transparent,#38bdf8,#fff)', '3.2s', '0s'],
@@ -632,7 +632,7 @@
   p.prepend(flareWrap);
   br.append(srb, sr, se, sc); p.append(sm, sa, st, sq, so, br); w.append(b, p); document.body.appendChild(w);
 
-          let lastSeenChatTs66 = +(localStorage.getItem('stLastChatTs66') || 0), hasUnreadChat66 = false, trvMuted66 = localStorage.getItem('trvMute66') === '1', trvAlarmDone66 = localStorage.getItem('trvAlarmDone66') || '', trvTmr66 = null, trvTmrId66 = ''; const buzzChat66 = () => { try { if (navigator.vibrate) navigator.vibrate([80, 50, 80]); } catch {} }; const unlockAudio66 = () => { try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch {} try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; const ctx = window._stAc66 || (window._stAc66 = new AC()); if (ctx.state === 'suspended') ctx.resume(); return ctx; } catch { return null; } }; const setBgHold66 = (on) => { try { let a = window._stBgAud66; if (!a) { a = window._stBgAud66 = new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA'); a.loop = true; a.volume = 0.01; } if (on && !trvMuted66) { if (a.paused) a.play().catch(() => {}); } else if (!a.paused) a.pause(); } catch {} }; const playArrivalAlarm66 = (force, city) => { if (!force && trvMuted66) return; setBgHold66(false); try { if (navigator.vibrate) navigator.vibrate([300, 100, 300, 100, 400]); } catch {} try { if ('Notification' in window && Notification.permission === 'granted') new Notification('STATURE: Arrived!', { body: 'You arrived in ' + (city || 'your destination') + '!', tag: 'st-arrival-66', renotify: true, vibrate: [300, 100, 300, 100, 400] }); } catch {} const ctx = unlockAudio66(); if (!ctx) return; [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => { try { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f, ctx.currentTime + i * 0.11); g.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.11); g.gain.exponentialRampToValueAtTime(0.32, ctx.currentTime + i * 0.11 + 0.02); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.11 + 0.38); o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + i * 0.11); o.stop(ctx.currentTime + i * 0.11 + 0.4); } catch {} }); }; const checkArrival66 = () => { const loc = JSON.parse(localStorage.getItem('myLoc66') || 'null'); if (!loc || loc.state !== 'travel' || !loc.end) { setBgHold66(false); return; } const leftMs = loc.end - Date.now(), tripId = loc.city + '|' + loc.end; if (leftMs > 0) { setBgHold66(true); if (trvTmrId66 !== tripId) { trvTmrId66 = tripId; clearTimeout(trvTmr66); trvTmr66 = setTimeout(checkArrival66, leftMs + 50); } return; } setBgHold66(false); if (trvAlarmDone66 !== tripId) { trvAlarmDone66 = tripId; localStorage.setItem('trvAlarmDone66', tripId); playArrivalAlarm66(false, loc.city); } }; document.addEventListener('touchstart', unlockAudio66, { passive: true }); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkArrival66(); });
+    let lastSeenChatTs66 = +(localStorage.getItem('stLastChatTs66') || 0), hasUnreadChat66 = false, trvMuted66 = localStorage.getItem('trvMute66') === '1', trvAlarmDone66 = localStorage.getItem('trvAlarmDone66') || '', trvTmr66 = null, trvTmrId66 = ''; const buzzChat66 = () => { try { if (navigator.vibrate) navigator.vibrate([80, 50, 80]); } catch {} }; const unlockAudio66 = () => { try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch {} try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; const ctx = window._stAc66 || (window._stAc66 = new AC()); if (ctx.state === 'suspended') ctx.resume(); return ctx; } catch { return null; } }; const setBgHold66 = (on) => { try { let a = window._stBgAud66; if (!a) { a = window._stBgAud66 = new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA'); a.loop = true; a.volume = 0.01; } if (on && !trvMuted66) { if (a.paused) a.play().catch(() => {}); } else if (!a.paused) a.pause(); } catch {} }; const playArrivalAlarm66 = (force, city) => { if (!force && trvMuted66) return; setBgHold66(false); try { if (navigator.vibrate) navigator.vibrate([300, 100, 300, 100, 400]); } catch {} try { if ('Notification' in window && Notification.permission === 'granted') new Notification('STATURE: Arrived!', { body: 'You arrived in ' + (city || 'your destination') + '!', tag: 'st-arrival-66', renotify: true, vibrate: [300, 100, 300, 100, 400] }); } catch {} const ctx = unlockAudio66(); if (!ctx) return; ctx.resume().then(() => { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => { try { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f, ctx.currentTime + i * 0.11); g.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.11); g.gain.exponentialRampToValueAtTime(0.32, ctx.currentTime + i * 0.11 + 0.02); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.11 + 0.38); o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + i * 0.11); o.stop(ctx.currentTime + i * 0.11 + 0.4); } catch {} }); }); }; const checkArrival66 = () => { const loc = JSON.parse(localStorage.getItem('myLoc66') || 'null'); if (!loc || loc.state !== 'travel' || !loc.end) { setBgHold66(false); return; } const leftMs = loc.end - Date.now(), tripId = loc.city + '|' + loc.end; if (leftMs > 0) { setBgHold66(true); if (trvTmrId66 !== tripId) { trvTmrId66 = tripId; clearTimeout(trvTmr66); trvTmr66 = setTimeout(checkArrival66, leftMs + 50); } return; } setBgHold66(false); if (trvAlarmDone66 !== tripId) { trvAlarmDone66 = tripId; localStorage.setItem('trvAlarmDone66', tripId); playArrivalAlarm66(false, loc.city); } }; document.addEventListener('touchstart', unlockAudio66, { passive: true }); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkArrival66(); });
     function updBtn() {
           const rdy = Object.values(JSON.parse(localStorage.getItem('tm66') || '{}')).filter(x => x && x.end <= Date.now()).length;
           setPillContent(rdy ? rdy + ' PING!' : 'Advisor', !!rdy);
@@ -645,16 +645,16 @@
       : 'stFlow 8s ease infinite,stBtnBreathe 3.2s ease-in-out infinite';
   }
 
-  srb.onclick = () => goPage('/racing', 'Street Racing|Racing');
-  b.onclick = () => { p.style.display = p.style.display === 'none' ? 'block' : 'none'; if (p.style.display === 'block') { render(); p.scrollTop = 0; } };
+    srb.onclick = () => { const b = [...document.querySelectorAll('button,a,[role="tab"]')].find(x => /^Heists$/i.test((x.textContent || '').trim())); if (b) return b.click(); sessionStorage.setItem('stGoHeist66', '1'); goPage('/index.php?page=factions&id=15&section=heists', 'Organisation'); let t = 0; const iv = setInterval(() => { const hb = [...document.querySelectorAll('button,a,[role="tab"]')].find(x => /^Heists$/i.test((x.textContent || '').trim())); if (hb) { sessionStorage.removeItem('stGoHeist66'); hb.click(); clearInterval(iv); } else if (++t > 40) clearInterval(iv); }, 50); };
+    b.onclick = () => { p.style.display = p.style.display === 'none' ? 'block' : 'none'; if (p.style.display === 'block') { render(); p.scrollTop = 0; } };
   sr.onclick = () => { render(); p.scrollTop = 0; };
   const _origBClick66 = b.onclick; b.onclick = () => { _origBClick66(); if (p.style.display === 'block' && hasUnreadChat66) { hasUnreadChat66 = false; lastSeenChatTs66 = Date.now(); localStorage.setItem('stLastChatTs66', String(lastSeenChatTs66)); updBtn(); setTimeout(() => { p.scrollTop = p.scrollHeight; }, 90); } };
 
   let arm = 0;
   sc.onclick = () => {
-    if (!arm) { arm = 1; sc.textContent = 'Sure?'; sc.style.background = '#dc2626'; setTimeout(() => { arm = 0; sc.textContent = 'Clear'; sc.style.background = '#374151'; }, 3000); return; }
-    arm = 0; sc.textContent = 'Clear'; sc.style.background = '#374151';
-    localStorage.removeItem('st66'); localStorage.removeItem('sh66'); localStorage.removeItem('tm66'); localStorage.removeItem('rt66'); localStorage.removeItem('dy66'); localStorage.removeItem('cap66');
+        if (!arm) { arm = 1; sc.textContent = 'Sure?'; sc.style.background = '#dc2626'; setTimeout(() => { arm = 0; sc.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><span>Clear</span>'; sc.style.background = '#374151'; }, 3000); return; }
+    arm = 0; sc.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><span>Clear</span>'; sc.style.background = '#374151';
+      localStorage.removeItem('st66'); localStorage.removeItem('sh66'); localStorage.removeItem('tm66'); localStorage.removeItem('rt66'); localStorage.removeItem('dy66'); localStorage.removeItem('cap66');
     render();
   };
 
@@ -789,19 +789,19 @@
       holdWrap.append(el('div', 'color:#94a3b8;font-size:10px;', '📦 Hold: 0 · Auto-scanning'));
     }
 
-          const myLocNow = JSON.parse(localStorage.getItem('myLoc66') || 'null'), trvLeft = (myLocNow && myLocNow.state === 'travel') ? fmtLeft(myLocNow.end) : '', trvRow = el('div', 'display:flex;justify-content:space-between;align-items:center;gap:6px;border-top:1px solid rgba(255,255,255,0.14);padding-top:4px;margin-top:2px;'), trvTxt = el('span', 'display:inline-flex;align-items:center;gap:5px;color:' + (trvLeft ? '#38bdf8' : (myLocNow?.state === 'travel' ? '#34d399' : '#f472b6')) + ';font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'), trvIco = trvLeft ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;filter:drop-shadow(0 0 3px #38bdf8)"><path d="M5 19L9 5M19 19L15 5M12 7v3M12 14v3"/></svg>' : (myLocNow?.state === 'travel' ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;filter:drop-shadow(0 0 3px #34d399)"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>' : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f472b6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;filter:drop-shadow(0 0 3px #f472b6)"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>'), trvBtns = el('span', 'display:inline-flex;align-items:center;gap:4px;flex-shrink:0;'), tstBtn = el('button', 'height:15px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;background:rgba(56,189,248,0.22);color:#7dd3fc;border:1px solid rgba(56,189,248,0.65);border-radius:4px;padding:0 5px;font-size:8.5px;font-weight:bold;line-height:1;cursor:pointer;', 'Test'), mutBtn = el('button', 'height:15px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;background:rgba(15,23,42,0.55);border:1px solid ' + (trvMuted66 ? 'rgba(248,113,113,0.65)' : 'rgba(52,211,153,0.65)') + ';border-radius:4px;padding:0 5px;cursor:pointer;'); trvTxt.innerHTML = trvIco + '<span style="font-size:10.5px;line-height:1">' + (trvLeft ? 'To ' + myLocNow.city + ': ' + trvLeft : (myLocNow?.state === 'travel' ? 'Arrived: ' + myLocNow.city : 'In ' + (myLocNow?.city || 'City'))) + '</span>'; mutBtn.innerHTML = trvMuted66 ? '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 3px #f87171)"><path d="M11 5L6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6"/></svg>' : '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 3px #34d399)"><path d="M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>'; tstBtn.onclick = (e) => { e.stopPropagation(); playArrivalAlarm66(true); }; mutBtn.onclick = (e) => { e.stopPropagation(); trvMuted66 = !trvMuted66; localStorage.setItem('trvMute66', trvMuted66 ? '1' : '0'); render(); }; trvBtns.append(tstBtn, mutBtn); trvRow.append(trvTxt, trvBtns); box.append(top, dpRow, holdWrap, trvRow);
+            const myLocNow = JSON.parse(localStorage.getItem('myLoc66') || 'null'), trvLeft = (myLocNow && myLocNow.state === 'travel') ? fmtLeft(myLocNow.end) : '', justArrived = !!(myLocNow && myLocNow.state === 'travel' && !trvLeft && (Date.now() - (myLocNow.end || 0) < 120000)), trvRow = el('div', 'display:flex;justify-content:space-between;align-items:center;gap:6px;border-top:1px solid rgba(255,255,255,0.14);padding-top:4px;margin-top:2px;'), trvTxt = el('span', 'display:inline-flex;align-items:center;gap:5px;color:' + (trvLeft ? '#38bdf8' : (justArrived ? '#34d399' : '#f472b6')) + ';font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'), trvIco = trvLeft ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;filter:drop-shadow(0 0 3px #38bdf8)"><path d="M5 19L9 5M19 19L15 5M12 7v3M12 14v3"/></svg>' : (justArrived ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;filter:drop-shadow(0 0 3px #34d399)"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>' : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f472b6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;filter:drop-shadow(0 0 3px #f472b6)"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>'), trvBtns = el('span', 'display:inline-flex;align-items:center;gap:4px;flex-shrink:0;'), tstBtn = el('button', 'height:15px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;background:rgba(56,189,248,0.22);color:#7dd3fc;border:1px solid rgba(56,189,248,0.65);border-radius:4px;padding:0 5px;font-size:8.5px;font-weight:bold;line-height:1;cursor:pointer;', 'Test'), mutBtn = el('button', 'height:15px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;background:rgba(15,23,42,0.55);border:1px solid ' + (trvMuted66 ? 'rgba(248,113,113,0.65)' : 'rgba(52,211,153,0.65)') + ';border-radius:4px;padding:0 5px;cursor:pointer;'); trvTxt.innerHTML = trvIco + '<span style="font-size:10.5px;line-height:1">' + (trvLeft ? 'To ' + myLocNow.city + ': ' + trvLeft : (justArrived ? 'Arrived: ' + myLocNow.city : 'In ' + (myLocNow?.city || 'City'))) + '</span>'; mutBtn.innerHTML = trvMuted66 ? '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 3px #f87171)"><path d="M11 5L6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6"/></svg>' : '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 3px #34d399)"><path d="M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>'; tstBtn.onclick = (e) => { e.stopPropagation(); playArrivalAlarm66(true); }; mutBtn.onclick = (e) => { e.stopPropagation(); trvMuted66 = !trvMuted66; localStorage.setItem('trvMute66', trvMuted66 ? '1' : '0'); render(); }; trvBtns.append(tstBtn, mutBtn); trvRow.append(trvTxt, trvBtns); box.append(top, dpRow, holdWrap, trvRow);
       sa.appendChild(box);
 
     st.replaceChildren();
     const entries = Object.entries(JSON.parse(localStorage.getItem('tm66') || '{}'));
     if (entries.length) {
-      const tb = el('div', 'background:#1e293b;padding:5px 6px;border-radius:6px;font-size:10px;');
-      entries.forEach(([k, v], i) => {
+        const actHdr = el('div', 'background:rgba(30,27,75,0.92);border:1px solid rgba(129,140,248,0.65);border-radius:6px;padding:5px 8px;margin-bottom:5px;font-size:9.5px;font-weight:900;letter-spacing:0.9px;color:#c7d2fe;text-shadow:0 0 6px rgba(165,180,252,0.55);', 'ACTIVE OPS'); st.appendChild(actHdr); const tb = el('div', 'background:rgba(15,23,42,0.88);padding:5px 6px;border-radius:7px;font-size:10px;');
+        entries.forEach(([k, v], i) => {
         const left = fmtLeft(v.end), r = el('div', 'display:flex;justify-content:space-between;align-items:center;' + (i > 0 ? 'border-top:1px solid rgba(0,0,0,0.35);padding-top:3px;margin-top:3px;' : '')), rm = el('span', 'color:#64748b;margin-left:6px;cursor:pointer;font-weight:bold;', '✕'), rtSpan = el('span');
         const jump = () => { if (v.url) goPage(v.url, v.kw); };
-        const lbl = el('span', 'color:#e2e8f0;cursor:pointer;', v.lbl); lbl.onclick = jump;
-        const act = el('b', left ? 'color:#fbbf24;cursor:pointer;' : 'background:#059669;color:#fff;padding:1px 5px;border-radius:3px;cursor:pointer;', left ? '⏳ ' + left : '✅ ' + (v.act || (k === 'chem' ? 'BREWED!' : 'CLAIM!')));
-        act.onclick = jump;
+         const actIco = { scav: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="9"/><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="3.2s" repeatCount="indefinite"/></polygon></svg>', sw: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"><animateTransform attributeName="transform" type="translate" values="0 0;-1 -1;1 0;0 0" dur="0.9s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0.55;1" dur="0.9s" repeatCount="indefinite"/></path></svg>', craft: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"><animateTransform attributeName="transform" type="rotate" values="0 7 17;-26 7 17;14 7 17;0 7 17" keyTimes="0;0.35;0.65;1" dur="1.3s" repeatCount="indefinite"/></path></svg>', pet: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><g><circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z"/><animateTransform attributeName="transform" type="translate" values="0 0;0 -2.5;0 0;0 -1.5;0 0" dur="1.5s" repeatCount="indefinite"/></g></svg>', chem: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M9 3h6M10 3v5l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7.5 14h9"/><circle cx="11" cy="17" r="1" fill="#94a3b8" stroke="none"><animate attributeName="cy" values="18;12;18" dur="1.4s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0;1" dur="1.4s" repeatCount="indefinite"/></circle><circle cx="14" cy="16" r="0.9" fill="#94a3b8" stroke="none"><animate attributeName="cy" values="18;11;18" dur="1.9s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" dur="1.9s" repeatCount="indefinite"/></circle></svg>', sr: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"><animateTransform attributeName="transform" type="skewY" values="-6;6;-6" dur="1.1s" repeatCount="indefinite"/></path><line x1="4" y1="22" x2="4" y2="15"/></svg>' }[k] || ''; const cleanLbl = String(v.lbl || '').replace(/^[^a-zA-Z0-9]+/, ''); const lbl = Object.assign(el('span', 'display:inline-flex;align-items:center;gap:6px;color:#e2e8f0;cursor:pointer;'), { innerHTML: actIco + '<span>' + cleanLbl + '</span>' }); lbl.onclick = jump;
+            const act = Object.assign(el('b', left ? 'display:inline-flex;align-items:center;gap:4px;color:#fbbf24;cursor:pointer;' : 'display:inline-flex;align-items:center;gap:4px;background:rgba(5,150,105,0.22);color:#6ee7b7;border:1px solid rgba(52,211,153,0.55);padding:1px 6px;border-radius:4px;box-shadow:0 0 5px rgba(16,185,129,0.25);cursor:pointer;'), { innerHTML: left ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;filter:drop-shadow(0 0 3px #fbbf24)"><path d="M6 2h12M6 22h12M7 2v4l5 5 5-5V2M7 22v-4l5-5 5 5v4"/></svg><span>' + left + '</span>' : '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;filter:drop-shadow(0 0 2px #34d399)"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg><span>' + (v.act || (k === 'chem' ? 'BREWED!' : 'CLAIM!')) + '</span>' });
+          act.onclick = jump;
         rm.onclick = () => { const cur = JSON.parse(localStorage.getItem('tm66') || '{}'); delete cur[k]; localStorage.setItem('tm66', JSON.stringify(cur)); render(); updBtn(); };
         rtSpan.append(act, rm); r.append(lbl, rtSpan); tb.appendChild(r);
       });
@@ -874,11 +874,11 @@
     const eduTitle = el('div', 'display:flex;align-items:center;font-weight:bold;color:#bae6fd;');
     eduTitle.append(
       togaIcon(),
-      el('span', 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;', eduData ? eduData.name : 'College')
+    el('span', 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;', (eduData && eduData.name && /[a-zA-Z0-9]/.test(eduData.name)) ? eduData.name : 'Field Survival')
     );
     eduHalf.append(
       eduTitle,
-      el('div', 'margin-top:2px;font-weight:bold;color:' + (!eduData ? '#94a3b8' : (eduLeft ? '#fbbf24' : '#34d399')) + ';', !eduData ? 'Open to sync' : (eduLeft ? '⏳ ' + eduLeft : '✅ PASSED!'))
+    el('div', 'margin-top:2px;padding-left:18px;font-size:9.2px;font-weight:bold;color:' + (!eduData ? '#94a3b8' : (eduLeft ? '#fbbf24' : '#34d399')) + ';', !eduData ? 'Open to sync' : (eduLeft ? eduLeft : 'PASSED!'))
     );
 
     const crewHalf = el('div', 'flex:1;min-width:0;background:rgba(15,23,42,0.48);border:1px solid rgba(251,191,36,0.45);padding:5px 6px;border-radius:6px;font-size:10px;cursor:pointer;');
@@ -891,7 +891,7 @@
     );
     crewHalf.append(
       crewTitle,
-      el('div', 'margin-top:2px;font-weight:bold;color:' + ((!crewData || !crewLeft) ? '#34d399' : '#fbbf24') + ';', (!crewData || !crewLeft) ? '✅ READY!' : '⏳ ' + crewLeft)
+    el('div', 'margin-top:2px;padding-left:18px;font-size:8px;font-weight:bold;color:' + ((!crewData || !crewLeft) ? '#34d399' : '#fbbf24') + ';', (!crewData || !crewLeft) ? 'CREW CLEAR' : crewLeft)
     );
 
     splitBox.append(eduHalf, crewHalf);
@@ -924,9 +924,9 @@
 
             if (buy > 0 && sell > 0) {
         const df = sell - buy, ok = df > 0, col = ok ? '#34d399' : '#f87171';
-        const card = el('div', 'background:#1f2937;border-left:4px solid ' + (ok ? '#10b981' : '#ef4444') + ';padding:5px;border-radius:5px;margin-bottom:4px;');
+        const cHex = ok ? '#10b981' : '#ef4444', card = el('div', 'background:#1f2937;border-left:4px solid ' + cHex + ';box-shadow:inset 3px 0 8px -3px ' + cHex + ';padding:5px;border-radius:5px;margin-bottom:4px;');
         const row = el('div', 'display:flex;justify-content:space-between;align-items:start;');
-        row.append(hd(), el('b', 'color:' + col + ';', ok ? '✅+£' + df + '/ea' : '❌-£' + Math.abs(df)));
+                row.append(hd(), Object.assign(el('b', 'display:inline-flex;align-items:center;gap:4px;color:' + col + ';'), { innerHTML: col === '#fbbf24' ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;filter:drop-shadow(0 0 3px #fbbf24)"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/><circle cx="11" cy="11" r="3"/></svg><span>Scan needed</span>' : (ok ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;filter:drop-shadow(0 0 3px #34d399)"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M12 21L8 9l4-6 4 6-4 12"/></svg><span>+£' + df + '/ea</span>' : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;filter:drop-shadow(0 0 3px #f87171)"><circle cx="12" cy="12" r="9"/><path d="M5.7 5.7l12.6 12.6"/></svg><span>-£' + Math.abs(df) + '/ea</span>') }));
 
         const takeMain = Math.min(cargoCap, leftToday);
         const remSlots = Math.max(0, cargoCap - takeMain);
@@ -943,7 +943,7 @@
           loadLine = ' · ' + takeMain + 'u: ' + (ok ? '+' : '-') + '£' + Math.abs(df * takeMain).toLocaleString();
         }
 
-                  card.append(row, Object.assign(el('div', 'color:' + col + ';font-size:10px;'), { innerHTML: 'Buy £' + buy + bt + ' → Sell £' + sell + st2 + loadLine + th }));
+         card.append(row, Object.assign(el('div', 'border-top:1px solid rgba(148,163,184,0.18);padding-top:4px;margin-top:4px;color:' + col + ';font-size:10px;'), { innerHTML: 'Buy £' + buy + bt + ' → Sell £' + sell + st2 + loadLine + th }));
         const ret = ok ? bestReturnFromCity(db, rt, dy, to) : null;
         if (ret) {
               card.append(Object.assign(el('div', 'font-size:9.5px;color:#c4b5fd;'), { innerHTML: '<svg viewBox="0 0 24 24" width="12" height="12" style="vertical-align:-2px;margin-right:3px;filter:drop-shadow(0 0 3px rgba(56,189,248,0.85));"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5" fill="none" stroke="#c4b5fd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Return (' + to + '→' + ret.to + '): ' + ret.it + ' (+£' + ret.df + '/ea)' }));
@@ -956,9 +956,9 @@
       if (buy > 0 || sell > 0) {
         const qNote = isMaxed ? ' (MAXED)' : (qObj && bToday > 0 ? ' (' + leftToday + ' left)' : '');
         const msg = buy > 0 ? 'Buy ' + fr + ': £' + buy + bt + th + qNote + ' → Visit ' + to + ' to see Sell £' : 'Sell ' + to + ': £' + sell + st2 + qNote + ' → Visit ' + fr + ' to see Buy £';
-        const card = el('div', 'background:#1f2937;border-left:4px solid #f59e0b;padding:5px;border-radius:5px;margin-bottom:4px;'), row = el('div', 'display:flex;justify-content:space-between;align-items:start;');
-        row.append(hd(), el('span', 'color:#fbbf24;font-size:10px;', '⏳LOGGED'));
-                 card.append(row, Object.assign(el('div', 'color:#fbbf24;font-size:10px;'), { innerHTML: msg }), roadEl(c, m));
+        const card = el('div', 'background:#1f2937;border-left:4px solid #f59e0b;box-shadow:inset 3px 0 8px -3px #f59e0b;padding:5px;border-radius:5px;margin-bottom:4px;'), row = el('div', 'display:flex;justify-content:space-between;align-items:start;');
+          row.append(hd(), Object.assign(el('span', 'display:inline-flex;align-items:center;gap:4px;color:#fbbf24;font-size:10px;font-weight:bold;'), { innerHTML: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;filter:drop-shadow(0 0 3px #fbbf24)"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/><circle cx="11" cy="11" r="3"/></svg><span>LOGGED</span>' }));
+        card.append(row, Object.assign(el('div', 'border-top:1px solid rgba(148,163,184,0.18);padding-top:4px;margin-top:4px;color:#fbbf24;font-size:10px;'), { innerHTML: msg }), roadEl(c, m));
           return { s: -10000, el: card };
       }
       const card = el('div', 'background:#1f2937;border-left:4px solid #374151;padding:4px 5px;border-radius:5px;margin-bottom:3px;opacity:0.8;');
@@ -1136,8 +1136,8 @@
     chatWrap.appendChild(chatHdr);
 
     const chatList = el('div', 'max-height:110px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding:3px 2px;margin-bottom:5px;');
-    const msgs = JSON.parse(localStorage.getItem('chat66') || '[]').slice(-15);
-                  const lm66 = msgs[msgs.length - 1]; if (lm66 && lm66.ts > lastSeenChatTs66) { if (lm66.who !== getWho() && p.style.display === 'none') { if (!hasUnreadChat66) { buzzChat66(); if (!trvMuted66) { const cCtx = unlockAudio66(); if (cCtx) [659.25, 880].forEach((f, i) => { try { const o = cCtx.createOscillator(), g = cCtx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f, cCtx.currentTime + i * 0.09); g.gain.setValueAtTime(0.001, cCtx.currentTime + i * 0.09); g.gain.exponentialRampToValueAtTime(0.22, cCtx.currentTime + i * 0.09 + 0.015); g.gain.exponentialRampToValueAtTime(0.001, cCtx.currentTime + i * 0.09 + 0.24); o.connect(g); g.connect(cCtx.destination); o.start(cCtx.currentTime + i * 0.09); o.stop(cCtx.currentTime + i * 0.09 + 0.26); } catch {} }); } } hasUnreadChat66 = true; updBtn(); } else if (p.style.display === 'block') { lastSeenChatTs66 = lm66.ts; localStorage.setItem('stLastChatTs66', String(lastSeenChatTs66)); hasUnreadChat66 = false; } }
+    const msgs = JSON.parse(localStorage.getItem('chat66') || '[]').slice(-100);
+      const lm66 = msgs[msgs.length - 1]; if (lm66 && lm66.ts > lastSeenChatTs66) { if (lm66.who !== getWho() && p.style.display === 'none') { if (lm66.ts > +(localStorage.getItem('stPingTs66') || 0)) { localStorage.setItem('stPingTs66', String(lm66.ts)); buzzChat66(); if (!trvMuted66) { const cCtx = unlockAudio66(); if (cCtx) cCtx.resume().then(() => { [659.25, 880].forEach((f, i) => { try { const o = cCtx.createOscillator(), g = cCtx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f, cCtx.currentTime + i * 0.09); g.gain.setValueAtTime(0.001, cCtx.currentTime + i * 0.09); g.gain.exponentialRampToValueAtTime(0.22, cCtx.currentTime + i * 0.09 + 0.015); g.gain.exponentialRampToValueAtTime(0.001, cCtx.currentTime + i * 0.09 + 0.24); o.connect(g); g.connect(cCtx.destination); o.start(cCtx.currentTime + i * 0.09); o.stop(cCtx.currentTime + i * 0.09 + 0.26); } catch {} }); }); } } hasUnreadChat66 = true; updBtn(); } else if (p.style.display === 'block') { lastSeenChatTs66 = lm66.ts; localStorage.setItem('stLastChatTs66', String(lastSeenChatTs66)); hasUnreadChat66 = false; } }
       if (msgs.length) {
       msgs.forEach(m => {
         const mine = (/foxy/i.test(m.who || '')) === isFoxyMe;
@@ -1205,7 +1205,7 @@
     flareWrap.appendChild(catTrack);
               const ftr = el('div', 'margin-top:6px;padding-top:5px;border-top:1px solid #374151;display:flex;justify-content:space-between;font-size:10px;color:#9ca3af;');
   ftr.id = 'st-ftr';
-     ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v13.5'));
+     ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v13.6'));
     p.append(ftr);
 
   let lastUrl66 = location.href;
@@ -1223,12 +1223,12 @@
       triggerFastScan66();
     }
   }, 500);
-      let lastChatSnap66 = localStorage.getItem('cloudChat66') || '';
+    let lastChatSnap66 = localStorage.getItem('chat66') || '';
   setInterval(() => {
     if (p.style.display === 'block' && document.activeElement?.tagName !== 'INPUT') {
       cloudSync('');
       setTimeout(() => {
-        const curSnap = localStorage.getItem('cloudChat66') || '';
+        const curSnap = localStorage.getItem('chat66') || '';
         if (p.style.display === 'block' && curSnap !== lastChatSnap66) { lastChatSnap66 = curSnap; render(); }
       }, 900);
     }
@@ -1247,7 +1247,51 @@
       }
     }).observe(document.body, { childList: true, subtree: true });
   }
-  setTimeout(scan, 1000);
-              let pollTick66 = 0; setInterval(() => { checkArrival66(); checkCoopPet66(); if (p.style.display === 'block' && (++pollTick66 % 2 === 0)) cloudSync('__POLL__'); if (document.activeElement?.tagName === 'INPUT') return; if (p.style.display === 'block' && p.scrollTop < 120) render(); else if (p.style.display !== 'block') scan(); }, 1000);
+        setTimeout(scan, 1000);
+    if (!document.getElementById('gundam66')) {
+      const mkM = (id, t, l, u) => {
+        const d = document.createElement('div'); d.id = id;
+        d.style.cssText = 'position:fixed;top:' + t + 'px;left:' + l + 'px;width:56px;height:68px;z-index:999990;cursor:grab;user-select:none;touch-action:none;filter:drop-shadow(0 7px 11px rgba(0,0,0,0.92)) drop-shadow(0 0 9px ' + (u ? 'rgba(244,114,182,0.6)' : 'rgba(56,189,248,0.55)') + ');';
+        const p = u ? 'un' : 'gd', cR = u ? '#ec4899' : '#dc2626', cC = u ? '#f472b6' : '#eab308', cJ = u ? '#f472b6' : '#38bdf8';
+        const armR = u
+          ? '<rect x="55" y="47" width="24" height="5.5" rx="1.5" fill="#1e293b" stroke="#0f172a" stroke-width="1.2"/><line x1="58" y1="49.7" x2="77" y2="49.7" stroke="#f472b6" stroke-width="1.6"/>'
+          : '<line x1="63.5" y1="53" x2="75" y2="15" stroke="#f43f5e" stroke-width="5.5" stroke-linecap="round"/><line x1="63.5" y1="53" x2="75" y2="15" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>';
+        const fx = u
+          ? '<g id="unArc66" style="opacity:0;transform-box:view-box;transform-origin:78px 49.7px;filter:drop-shadow(0 0 6px #f97316);"><path d="M78,49.7 Q105,46.5 138,49.7 Q105,53 78,49.7 Z" fill="url(#unS)" opacity="0.82"/><path d="M84,43 Q104,41 124,43 Q104,45 84,43 Z" fill="url(#unS)" opacity="0.65"/><path d="M84,56.5 Q104,58.5 124,56.5 Q104,54.5 84,56.5 Z" fill="url(#unS)" opacity="0.65"/></g><ellipse id="unArc266" cx="81" cy="49.7" rx="5" ry="14" fill="none" stroke="url(#unS2)" stroke-width="2.6" style="opacity:0;transform-box:view-box;transform-origin:81px 49.7px;"/>'
+          : '<path id="gdArc66" d="M54,4 Q102,34 58,78 Q86,36 54,4 Z" fill="url(#gdS)" opacity="0.78" style="opacity:0;transform-box:view-box;transform-origin:61px 35px;filter:drop-shadow(0 0 6px #f472b6);"/><path id="gdArc266" d="M44,74 Q96,60 76,8 Q84,52 44,74 Z" fill="url(#gdS2)" opacity="0.78" style="opacity:0;transform-box:view-box;transform-origin:61px 35px;filter:drop-shadow(0 0 6px #38bdf8);"/>';
+        const psy = u ? '<line x1="29" y1="50" x2="28" y2="58" stroke="#ec4899" stroke-width="2"/><line x1="51" y1="50" x2="52" y2="58" stroke="#ec4899" stroke-width="2"/><polygon points="40,8 42,16 38,16" fill="#f472b6"/>' : '';
+        d.innerHTML = '<svg id="' + p + 'Fly66" width="56" height="68" viewBox="0 0 80 96" style="overflow:visible;"><defs>' +
+          '<linearGradient id="' + p + 'W" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff"/><stop offset="55%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#475569"/></linearGradient>' +
+          '<linearGradient id="' + p + 'B" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#60a5fa"/><stop offset="55%" stop-color="#1d4ed8"/><stop offset="100%" stop-color="#172554"/></linearGradient>' +
+          '<linearGradient id="' + p + 'S" x1="0" y1="0" x2="' + (u ? '1' : '0') + '" y2="' + (u ? '0' : '1') + '"><stop offset="0%" stop-color="rgba(255,255,255,0)"/><stop offset="28%" stop-color="' + (u ? 'rgba(254,240,138,0.85)' : 'rgba(244,114,182,0.75)') + '"/><stop offset="62%" stop-color="' + (u ? 'rgba(249,115,22,0.75)' : 'rgba(168,85,247,0.72)') + '"/><stop offset="100%" stop-color="' + (u ? 'rgba(234,88,12,0)' : 'rgba(56,189,248,0)') + '"/></linearGradient>' +
+          '<linearGradient id="' + p + 'S2" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="' + (u ? 'rgba(250,204,21,0)' : 'rgba(56,189,248,0)') + '"/><stop offset="40%" stop-color="' + (u ? 'rgba(251,146,60,0.8)' : 'rgba(56,189,248,0.72)') + '"/><stop offset="75%" stop-color="' + (u ? 'rgba(254,240,138,0.85)' : 'rgba(244,114,182,0.78)') + '"/><stop offset="100%" stop-color="rgba(255,255,255,0)"/></linearGradient>' +
+          '</defs><g><animateTransform attributeName="transform" type="translate" values="0 0;0 -5;0 0" dur="' + (u ? '1.9s' : '1.7s') + '" repeatCount="indefinite"/>' +
+          '<ellipse cx="31" cy="83" rx="4.2" ry="11" fill="' + cJ + '" opacity="0.45"/><ellipse cx="49" cy="83" rx="4.2" ry="11" fill="' + cJ + '" opacity="0.45"/>' +
+          '<path d="M25,56 L36,56 L35,81 L24,81 ZM44,56 L55,56 L56,81 L45,81 ZM23,49 L57,49 L59,59 L21,59 Z" fill="url(#' + p + 'W)" stroke="#0f172a" stroke-width="1.3"/>' +
+          '<rect x="27" y="66" width="7" height="4.5" rx="1" fill="' + (u ? '#f472b6' : '#475569') + '" stroke="#0f172a" stroke-width="1"/><rect x="46" y="66" width="7" height="4.5" rx="1" fill="' + (u ? '#f472b6' : '#475569') + '" stroke="#0f172a" stroke-width="1"/>' +
+          '<path d="M22,80 L35,80 L35,85 L20,85 ZM45,80 L58,80 L60,85 L45,85 ZM37.5,49 L42.5,49 L42.5,58 L37.5,58 ZM30,43 L50,43 L52,49 L28,49 Z" fill="' + cR + '" stroke="#0f172a" stroke-width="1.2"/>' +
+          '<path d="M23,30 L57,30 L54,45 L26,45 Z" fill="url(#' + p + (u ? 'W' : 'B') + ')" stroke="#0f172a" stroke-width="1.4"/>' +
+          '<rect x="29" y="34" width="6.5" height="5" fill="' + cC + '"/><rect x="44.5" y="34" width="6.5" height="5" fill="' + cC + '"/>' +
+          '<rect x="36.5" y="30" width="7" height="13" rx="1.5" fill="url(#' + p + 'W)" stroke="#0f172a" stroke-width="1.1"/>' + psy +
+          '<g id="' + p + 'Wave66" style="transform-box:view-box;transform-origin:19px 35px;"><path d="M11,33 L22,31 L22,42 L11,41 ZM13,42 L20,42 L20,54 L13,54 Z" fill="url(#' + p + 'W)" stroke="#0f172a" stroke-width="1.3"/><path d="M6,37 L14,34 L14,61 L10,66 L6,61 Z" fill="' + cR + '" stroke="#0f172a" stroke-width="1.3"/><path d="M7.8,39 L12.4,36.8 L12.4,59.5 L10,63 L7.8,59.5 Z" fill="none" stroke="#fff" stroke-width="1.1"/><polygon points="10,45 11.3,48 10,51 8.7,48" fill="#eab308"/></g>' +
+          '<g id="' + p + 'Slash66" style="transform-box:view-box;transform-origin:61px 35px;"><path d="M58,31 L69,33 L69,41 L58,42 ZM60,42 L67,42 L67,54 L60,54 Z" fill="url(#' + p + 'W)" stroke="#0f172a" stroke-width="1.3"/>' + armR + '</g>' + fx +
+          '<path d="M26,15 C26,9 54,9 54,15 L52,27 L45,30 L35,30 L28,27 Z" fill="url(#' + p + 'W)" stroke="#0f172a" stroke-width="1.4"/>' +
+          '<rect x="38" y="8" width="4" height="7" rx="1" fill="url(#' + p + 'W)" stroke="#0f172a" stroke-width="1.1"/><rect x="38.8" y="9" width="2.4" height="3.2" fill="#4ade80"/>' +
+          '<path d="M29,19 L51,19 L49,23.5 L31,23.5 Z" fill="#0f172a"/><polygon points="31,20 37,20.6 36,22.8 30.5,22.2" fill="#4ade80"/><polygon points="49,20 43,20.6 44,22.8 49.5,22.2" fill="#4ade80"/>' +
+          '<polygon points="35,24 45,24 44,28.5 36,28.5" fill="url(#' + p + 'W)" stroke="#0f172a" stroke-width="1"/><polygon points="37.5,26.8 42.5,26.8 41.8,29.5 38.2,29.5" fill="' + cR + '" stroke="#0f172a" stroke-width="1"/>' +
+                    (u ? '<polygon points="40,18 37.2,6 40,3.5 42.8,6" fill="#f472b6" stroke="#0f172a" stroke-width="1.1"/><polygon points="40,18.5 23,11 36,19.8 40,17 44,19.8 57,11" fill="#f8fafc" stroke="#ec4899" stroke-width="1.1"/>' : '<polygon points="40,18.5 18,8 35,19.8 40,16.5 45,19.8 62,8" fill="#eab308" stroke="#0f172a" stroke-width="1.2"/>') + '</g></svg>';
+            document.body.appendChild(d);
+        const fl = document.getElementById(p + 'Fly66'), wv = document.getElementById(p + 'Wave66'), mx = Math.max(60, window.innerWidth - 78);
+        if (fl && fl.animate) fl.animate(u ? [{ transform: 'translate(0px, 0px) rotate(-5deg)' }, { transform: 'translate(' + (-Math.round(mx * 0.5)) + 'px, 24px) rotate(0deg)' }, { transform: 'translate(' + (-mx) + 'px, -12px) rotate(5deg)' }, { transform: 'translate(' + (-Math.round(mx * 0.5)) + 'px, -26px) rotate(0deg)' }, { transform: 'translate(0px, 0px) rotate(-5deg)' }] : [{ transform: 'translate(0px, 0px) rotate(5deg)' }, { transform: 'translate(' + Math.round(mx * 0.5) + 'px, -22px) rotate(0deg)' }, { transform: 'translate(' + mx + 'px, 10px) rotate(-5deg)' }, { transform: 'translate(' + Math.round(mx * 0.5) + 'px, 26px) rotate(0deg)' }, { transform: 'translate(0px, 0px) rotate(5deg)' }], { duration: u ? 13500 : 12000, iterations: Infinity, easing: 'ease-in-out' });
+        if (wv && wv.animate) wv.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(54deg)' }, { transform: 'rotate(24deg)' }, { transform: 'rotate(54deg)' }, { transform: 'rotate(0deg)' }, { transform: 'rotate(0deg)' }], { duration: 3600, delay: u ? 1400 : 0, iterations: Infinity });
+        let dr = false, sx = 0, sy = 0, sl = l, st2 = t;
+        d.addEventListener('touchstart', (e) => { const tc = e.touches[0]; dr = false; sx = tc.clientX; sy = tc.clientY; sl = parseFloat(d.style.left) || l; st2 = parseFloat(d.style.top) || t; }, { passive: true });
+        d.addEventListener('touchmove', (e) => { const tc = e.touches[0], dx = tc.clientX - sx, dy = tc.clientY - sy; if (Math.abs(dx) > 6 || Math.abs(dy) > 6) { dr = true; d.style.left = Math.max(4, Math.min(window.innerWidth - 60, sl + dx)) + 'px'; d.style.top = Math.max(45, Math.min(window.innerHeight - 85, st2 + dy)) + 'px'; } }, { passive: true });
+        d.onclick = (e) => { e.stopPropagation(); if (dr) return; ['gd', 'un'].forEach(q => { const s = document.getElementById(q + 'Slash66'), a = document.getElementById(q + 'Arc66'), a2 = document.getElementById(q + 'Arc266'); if (s && s.animate) s.animate(q === 'un' ? [{ transform: 'translateX(0px)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(0px)' }] : [{ transform: 'rotate(0deg)' }, { transform: 'rotate(-62deg)' }, { transform: 'rotate(74deg)' }, { transform: 'rotate(-35deg)' }, { transform: 'rotate(48deg)' }, { transform: 'rotate(0deg)' }], { duration: q === 'un' ? 450 : 850 }); if (a && a.animate) a.animate(q === 'un' ? [{ opacity: 0, transform: 'translateX(0px) scaleX(0.4)' }, { opacity: 0.9, transform: 'translateX(18px) scaleX(1.15)' }, { opacity: 0, transform: 'translateX(44px) scaleX(1.3)' }] : [{ opacity: 0, transform: 'scale(0.5)' }, { opacity: 0.82, transform: 'scale(1.3)' }, { opacity: 0, transform: 'scale(1.5)' }], { duration: 600 }); if (a2 && a2.animate) a2.animate([{ opacity: 0 }, { opacity: 0, transform: 'scale(0.5)' }, { opacity: 0.85, transform: 'scale(1.35)' }, { opacity: 0, transform: 'scale(1.55)' }], { duration: 850 }); }); };
+      };
+      mkM('gundam66', 115, 14, false);
+      mkM('unicorn66', 165, Math.max(120, window.innerWidth - 76), true);
+    }
+    setInterval(() => { checkArrival66(); checkCoopPet66(); if (document.activeElement?.tagName === 'INPUT') return; if (p.style.display !== 'block') scan(); }, 1000);
     setInterval(() => { if (p.style.display === 'none' && document.activeElement?.tagName !== 'INPUT') { cloudSync(''); setTimeout(render, 800); } }, 6000);
 })();
