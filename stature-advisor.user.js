@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         STATURE Price & Route Advisor
 // @namespace    makithegreat3o
-// @version      13.6
+// @version      13.7
 // @description  Android-fit Trade Log, Exact UTC Profit, Self-Learning Daily Limits & Co-op Sync
 // @author       makithegreat3o
 // @include      *playstature.com*
@@ -268,12 +268,7 @@
       localStorage.removeItem('crew66');
     }
 
-    const sr = txt.match(/(\d+)\s*left today/i);
-    if (/Street Racing|Quick race/i.test(txt) && sr) {
-      const left = +sr[1], cd = txt.match(/(?:next race|wait|cooldown|in)\s*(?:(\d+)\s*m\s*)?(?:(\d+)\s*s)/i);
-      if (left > 0) tm.sr = { lbl: '🏁 SR (' + left + '/12 left)', end: cd ? now + durMs(0, 0, cd[1], cd[2]) : (tm.sr?.end || now), act: 'RACE!', url: path.includes('rac') ? path : '/racing', kw: 'Street Racing|Racing' };
-      else delete tm.sr;
-    }
+      tm.sr = { lbl: '🏁 Street Race', end: now, act: 'RACE!', url: path.includes('rac') ? path : '/racing', kw: 'Street Racing|Racing' };
 
     localStorage.setItem('tm66', JSON.stringify(tm));
   }
@@ -1205,7 +1200,7 @@
     flareWrap.appendChild(catTrack);
               const ftr = el('div', 'margin-top:6px;padding-top:5px;border-top:1px solid #374151;display:flex;justify-content:space-between;font-size:10px;color:#9ca3af;');
   ftr.id = 'st-ftr';
-     ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v13.6'));
+     ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v13.7'));
     p.append(ftr);
 
   let lastUrl66 = location.href;
