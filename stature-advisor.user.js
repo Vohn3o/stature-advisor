@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         STATURE Price & Route Advisor
 // @namespace    makithegreat3o
-// @version      14.0
+// @version      14.1
 // @description  Android-fit Trade Log, Exact UTC Profit, Self-Learning Daily Limits & Co-op Sync
 // @author       makithegreat3o
 // @include      *playstature.com*
@@ -422,8 +422,8 @@
       if (ct) db[ct] = db[ct] || {};
 
                   ITEMS.forEach(nm => {
-        const p = txt.indexOf(nm);
-        if (p !== -1) {
+                  const p = txt.indexOf(nm, Math.max(0, txt.search(/MADE HERE|WANTED HERE/i) - 60));
+          if (p !== -1) {
           let endP = p + 360;
           ITEMS.forEach(other => {
             if (other !== nm) {
@@ -1025,6 +1025,8 @@
         }
         return;
       }
+      const visitIsFoxy = /foxy/i.test(x.who || '') || /^(?:foxy|foxysaur|foxyslayer)\b/i.test(x.msg);
+      if (visitIsFoxy === isFoxyMe) return;
       const cityM = x.msg.match(/(Greyhaven|Saltmarsh Harbour|Ironford|Bellmere Spa|Kestrel Crossing)/i);
       if (!cityM) return;
       const cName = cityM[1].toLowerCase().replace(/\b\w/g, ch => ch.toUpperCase());
@@ -1212,7 +1214,7 @@
     flareWrap.appendChild(catTrack);
               const ftr = el('div', 'margin-top:6px;padding-top:5px;border-top:1px solid #374151;display:flex;justify-content:space-between;font-size:10px;color:#9ca3af;');
   ftr.id = 'st-ftr';
-     ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v14.0'));
+     ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v14.1'));
     p.append(ftr);
 
   let lastUrl66 = location.href;
