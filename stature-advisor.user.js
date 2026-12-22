@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         STATURE Price & Route Advisor
 // @namespace    makithegreat3o
-// @version      13.8
+// @version      13.9
 // @description  Android-fit Trade Log, Exact UTC Profit, Self-Learning Daily Limits & Co-op Sync
 // @author       makithegreat3o
 // @include      *playstature.com*
@@ -180,7 +180,7 @@
             const statusObj = (rec.status && typeof rec.status === 'object') ? rec.status : {};
             const myRole = /foxy/i.test(who) ? 'Foxysaur' : 'Makisaur';
             const myLoc = JSON.parse(localStorage.getItem('myLoc66') || 'null');
-            if (myLoc) statusObj[myRole] = myLoc;
+            if (myLoc) { myLoc.ts = now; statusObj[myRole] = myLoc; }
 
             GM_xmlhttpRequest({
               method: 'PUT',
@@ -197,7 +197,7 @@
                                 chat: chatArr,
                 petPing: JSON.parse(localStorage.getItem('petOut66') || 'null') || rec.petPing || null
                             }),
-            onload: function() { localStorage.removeItem('chatOutbox66'); localStorage.removeItem('petOut66'); }
+            onload: function(r) { if (r && r.status >= 200 && r.status < 300) localStorage.removeItem('chatOutbox66'); localStorage.removeItem('petOut66'); }
             });
           }
         } catch (_) {}
@@ -1201,7 +1201,7 @@
     flareWrap.appendChild(catTrack);
               const ftr = el('div', 'margin-top:6px;padding-top:5px;border-top:1px solid #374151;display:flex;justify-content:space-between;font-size:10px;color:#9ca3af;');
   ftr.id = 'st-ftr';
-     ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v13.8'));
+     ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v13.9'));
     p.append(ftr);
 
   let lastUrl66 = location.href;
