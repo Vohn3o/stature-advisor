@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         STATURE Price & Route Advisor
 // @namespace    makithegreat3o
-// @version      13.9
+// @version      14.0
 // @description  Android-fit Trade Log, Exact UTC Profit, Self-Learning Daily Limits & Co-op Sync
 // @author       makithegreat3o
 // @include      *playstature.com*
@@ -10,6 +10,7 @@
 // @run-at       document-end
 // @grant        GM_xmlhttpRequest
 // @connect      api.jsonbin.io
+// @connect      stature-coop-default-rtdb.asia-southeast1.firebasedatabase.app
 // ==/UserScript==
 
 (function() {
@@ -85,9 +86,9 @@
     }
     localStorage.setItem('dy66', JSON.stringify(d));
   }
-      const BIN_ID = '6b24ef901b791d55a1fc5dab';
-  const MASTER_KEY = '$2a$10$KV1OTzbDDsmHBayJXcsKN.cNzaN0B28D41U9QobyWKlPGMIClXngC';
-    const BIN_URL = ['https:', '', 'api.jsonbin.io', 'v3', 'b', BIN_ID].join('/');
+    const BIN_ID = 'stature-coop';
+  const MASTER_KEY = '';
+    const BIN_URL = ['https:', '', 'stature-coop-default-rtdb.asia-southeast1.firebasedatabase.app', 'stature.json'].join('/');
 
   function getWho() {
     return localStorage.getItem('who66') || 'Maki';
@@ -153,13 +154,12 @@
 
     GM_xmlhttpRequest({
       method: 'GET',
-      url: BIN_URL + '/latest',
-      headers: { 'X-Master-Key': MASTER_KEY },
-      onload: function (res) {
+             url: BIN_URL,
+        onload: function (res) {
         try {
           const parsed = JSON.parse(res.responseText || '{}');
-          const rec = parsed.record || { st: {}, rt: {}, feed: [] };
-          mergeCloudData(rec);
+                    const rec = (parsed && parsed.record) ? parsed.record : (parsed || { st: {}, rt: {}, feed: [] });
+            mergeCloudData(rec);
 
                     const outbox = JSON.parse(localStorage.getItem('chatOutbox66') || '[]');
           if (pushSummary || outbox.length) {
@@ -187,7 +187,6 @@
               url: BIN_URL,
               headers: {
                 'Content-Type': 'application/json',
-                'X-Master-Key': MASTER_KEY
               },
               data: JSON.stringify({
                 st: mergedSt,
@@ -197,10 +196,22 @@
                                 chat: chatArr,
                 petPing: JSON.parse(localStorage.getItem('petOut66') || 'null') || rec.petPing || null
                             }),
-            onload: function(r) { if (r && r.status >= 200 && r.status < 300) localStorage.removeItem('chatOutbox66'); localStorage.removeItem('petOut66'); }
+                          onload: function(r) {
+                if (r && r.status >= 200 && r.status < 300) {
+                  localStorage.removeItem('chatOutbox66');
+                  localStorage.removeItem('petOut66');
+                } else {
+                  console.error('[STATURE sync] PUT rejected:', r && r.status, r && r.responseText);
+                }
+              },
+              onerror: function(e) {
+                console.error('[STATURE sync] PUT network error:', e);
+              }
             });
           }
-        } catch (_) {}
+                  } catch (err) {
+            console.error('[STATURE sync] error:', err, 'HTTP:', res && res.status);
+          }
       }
     });
   }
@@ -1133,7 +1144,7 @@
 
     const chatList = el('div', 'max-height:110px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding:3px 2px;margin-bottom:5px;');
     const msgs = JSON.parse(localStorage.getItem('chat66') || '[]').slice(-100);
-      const lm66 = msgs[msgs.length - 1]; if (lm66 && lm66.ts > lastSeenChatTs66) { if (lm66.who !== getWho() && p.style.display === 'none') { if (lm66.ts > +(localStorage.getItem('stPingTs66') || 0)) { localStorage.setItem('stPingTs66', String(lm66.ts)); buzzChat66(); if (!trvMuted66) { const cCtx = unlockAudio66(); if (cCtx) cCtx.resume().then(() => { [659.25, 880].forEach((f, i) => { try { const o = cCtx.createOscillator(), g = cCtx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f, cCtx.currentTime + i * 0.09); g.gain.setValueAtTime(0.001, cCtx.currentTime + i * 0.09); g.gain.exponentialRampToValueAtTime(0.22, cCtx.currentTime + i * 0.09 + 0.015); g.gain.exponentialRampToValueAtTime(0.001, cCtx.currentTime + i * 0.09 + 0.24); o.connect(g); g.connect(cCtx.destination); o.start(cCtx.currentTime + i * 0.09); o.stop(cCtx.currentTime + i * 0.09 + 0.26); } catch {} }); }); } } hasUnreadChat66 = true; updBtn(); } else if (p.style.display === 'block') { lastSeenChatTs66 = lm66.ts; localStorage.setItem('stLastChatTs66', String(lastSeenChatTs66)); hasUnreadChat66 = false; } }
+     const lm66 = msgs[msgs.length - 1]; if (lm66 && lm66.ts > lastSeenChatTs66) { if ((/foxy/i.test(lm66.who || '') !== isFoxyMe) && p.style.display === 'none') { if (lm66.ts > +(localStorage.getItem('stPingTs66') || 0)) { localStorage.setItem('stPingTs66', String(lm66.ts)); buzzChat66(); if (!trvMuted66) { const cCtx = unlockAudio66(); if (cCtx) cCtx.resume().then(() => { [659.25, 880].forEach((f, i) => { try { const o = cCtx.createOscillator(), g = cCtx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f, cCtx.currentTime + i * 0.09); g.gain.setValueAtTime(0.001, cCtx.currentTime + i * 0.09); g.gain.exponentialRampToValueAtTime(0.22, cCtx.currentTime + i * 0.09 + 0.015); g.gain.exponentialRampToValueAtTime(0.001, cCtx.currentTime + i * 0.09 + 0.24); o.connect(g); g.connect(cCtx.destination); o.start(cCtx.currentTime + i * 0.09); o.stop(cCtx.currentTime + i * 0.09 + 0.26); } catch {} }); }); } } hasUnreadChat66 = true; updBtn(); } else if (p.style.display === 'block') { lastSeenChatTs66 = lm66.ts; localStorage.setItem('stLastChatTs66', String(lastSeenChatTs66)); hasUnreadChat66 = false; } }
       if (msgs.length) {
       msgs.forEach(m => {
         const mine = (/foxy/i.test(m.who || '')) === isFoxyMe;
@@ -1201,7 +1212,7 @@
     flareWrap.appendChild(catTrack);
               const ftr = el('div', 'margin-top:6px;padding-top:5px;border-top:1px solid #374151;display:flex;justify-content:space-between;font-size:10px;color:#9ca3af;');
   ftr.id = 'st-ftr';
-     ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v13.9'));
+     ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v14.0'));
     p.append(ftr);
 
   let lastUrl66 = location.href;
