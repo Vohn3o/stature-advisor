@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         STATURE Price & Route Advisor
 // @namespace    makithegreat3o
-// @version      14.1
+// @version      14.2
 // @description  Android-fit Trade Log, Exact UTC Profit, Self-Learning Daily Limits & Co-op Sync
 // @author       makithegreat3o
 // @include      *playstature.com*
@@ -129,8 +129,8 @@
     }
 
                 if (Array.isArray(remote.feed)) {
-      localStorage.setItem('feed66', JSON.stringify(remote.feed.slice(0, 60)));
-    }
+     localStorage.setItem('feed66', JSON.stringify([...remote.feed.filter(x => /foxy/i.test(x?.who || '')).slice(0, 120), ...remote.feed.filter(x => !/foxy/i.test(x?.who || '')).slice(0, 120)].sort((a, b) => (b.ts || 0) - (a.ts || 0))));
+                }
     if (Array.isArray(remote.chat)) {
       const ob = JSON.parse(localStorage.getItem('chatOutbox66') || '[]');
       const mergedChat = [...remote.chat];
@@ -191,8 +191,9 @@
               data: JSON.stringify({
                 st: mergedSt,
                 rt: mergedRt,
-                feed: feed.slice(0, 60),
-                status: statusObj,
+                feed: [...feed.filter(x => /foxy/i.test(x?.who || '')).slice(0, 120), ...feed.filter(x => !/foxy/i.test(x?.who || '')).slice(0, 120)].sort((a, b) => (b.ts || 0) - (a.ts || 0)),
+
+                  status: statusObj,
                                 chat: chatArr,
                 petPing: JSON.parse(localStorage.getItem('petOut66') || 'null') || rec.petPing || null
                             }),
@@ -310,7 +311,7 @@
       if (sz) {
         hits++;
         const q = +sz[1], it = sz[2], tot = +sz[3].replace(/,/g, ''), parsed = parseAgo(normSeg);
-        logs.push({ act: 'seized', q, it, ct: '', u: 0, tot, expProfit: null, ts: parsed || now, idx });
+              logs.push({ act: 'seized', verb: /^robber/i.test(normSeg) ? 'robbers took' : 'customs seized', q, it, ct: '', u: 0, tot, expProfit: null, ts: parsed || now, idx });
       }
     });
 
@@ -334,6 +335,8 @@
             if (!dy.seen[rowKey]) {
               dy.seen[rowKey] = 1;
               const nextB = Math.min(DAILY_CAP, Math.max(dy.quota[e.it]?.b || 0, logTotals[e.it]));
+               if (dy.seen['M|' + e.it + '|' + nextB]) return;
+                dy.seen['M|' + e.it + '|' + nextB] = 1;
                             const shortBuy = e.it.replace(/^(?:Greyhaven|Counterfeit|Unregistered|Duty-free|Unlicensed)\s+/i, '');
               const bq = JSON.parse(localStorage.getItem('buyQueue66') || '[]');
               bq.push(getWho() + ' bought ' + e.q + 'x ' + shortBuy + ' (' + nextB + '/100)');
@@ -342,10 +345,11 @@
 
           }
         } else if (e.act === 'seized') {
-          if (open[e.it]) {
+                 const bc = open[e.it]?.ct || '', vb = e.verb || 'customs seized', sb = 'S|' + vb + '|' + e.it + '|' + e.q + '|' + e.tot, sk = sb + '#' + (seenPageCounts[sb] = (seenPageCounts[sb] || 0) + 1);
+            if (open[e.it]) {
             open[e.it].q -= e.q;
             if (open[e.it].q <= 0) delete open[e.it];
-          }
+          } if (e.ts >= utcStart && !dy.seen[sk]) { dy.seen[sk] = 1; localStorage.setItem('buyQueue66', JSON.stringify([...JSON.parse(localStorage.getItem('buyQueue66') || '[]'), getWho() + ' ' + vb + ' ' + e.q + 'x ' + e.it.replace(/^(?:Greyhaven|Counterfeit|Unregistered|Duty-free|Unlicensed)\s+/i, '') + ' ' + ((!bc || ORIGIN_MAP[e.it] === bc) ? '[MADE HERE]' : '[NOT MADE HERE: ' + bc + ']') + ' (-£' + e.tot.toLocaleString('en-GB') + ')'].slice(-12))); }
         } else if (e.act === 'sold') {
           const b = open[e.it];
           if (b) {
@@ -448,7 +452,8 @@
             const remToday = leftMatch ? +leftMatch[1] : 0;
             const prevB = dy.quota[nm]?.b || 0;
             const boughtToday = Math.max(0, Math.min(DAILY_CAP, DAILY_CAP - remToday));
-            if (boughtToday > prevB && dy.quota[nm]?.src === 'market') {
+                        if (boughtToday > prevB && dy.quota[nm]?.src === 'market' && !dy.seen['M|' + nm + '|' + boughtToday]) {
+              dy.seen['M|' + nm + '|' + boughtToday] = 1;
               const deltaQ = boughtToday - prevB;
               const shortBuy = nm.replace(/^(?:Greyhaven|Counterfeit|Unregistered|Duty-free|Unlicensed)\s+/i, '');
               const bq = JSON.parse(localStorage.getItem('buyQueue66') || '[]');
@@ -999,7 +1004,9 @@
     allFeed.forEach(x => {
       if (!x || !x.msg) return;
       if (x.ts && x.ts < utcStartMs) return;
-            const buyM = x.msg.match(/^(\w+)\s+bought\s+(\d+)x\s+([^(]+)\((\d+)\/100\)/i);
+                        const szM = x.msg.match(/^(\w+)\s+(customs seized|robbers took)\s+(\d+)x\s+([^\[]+)\[(MADE HERE|NOT MADE HERE:\s*([^\]]+))\]/i);
+    if (szM) { if ((/foxy/i.test(x.who || '') || /foxy/i.test(szM[1])) === isFoxyMe) return; const sc = szM[6] ? szM[6].trim() : itemToCity(szM[4]); (sc ? (partnerBuysByCity[sc] = partnerBuysByCity[sc] || []) : looseBuys).push(x); return; }
+        const buyM = x.msg.match(/^(\w+)\s+bought\s+(\d+)x\s+([^(]+)\((\d+)\/100\)/i);
       if (buyM) {
         const entryIsFoxy = /foxy/i.test(x.who || '') || /foxy/i.test(buyM[1]);
         if (entryIsFoxy === isFoxyMe) return;
@@ -1113,19 +1120,23 @@
 
     if (partnerLogs.length) {
       partnerLogs.forEach(item => {
-        const isBuyLog = /\bbought\s+\d+x\b/i.test(item.msg);
-        const barClr = isBuyLog ? '#fbbf24' : '#c084fc';
-        const indentCss = isBuyLog ? 'margin-left:10px;' : '';
+                  const isC = /\bcustoms seized\s+\d+x\b/i.test(item.msg), isR = /\brobbers took\s+\d+x\b/i.test(item.msg);
+        const isBuyLog = isC || isR || /\bbought\s+\d+x\b/i.test(item.msg);
+        const barClr = isC ? '#f87171' : (isR ? '#fb923c' : (isBuyLog ? '#fbbf24' : '#c084fc'));
+          const indentCss = isBuyLog ? 'margin-left:10px;' : '';
         const mins = Math.max(0, Math.floor((Date.now() - (item.ts || 0)) / 60000));
         const agoTxt = mins < 60 ? mins + 'm ago' : Math.floor(mins / 60) + 'h ago';
-        const row = el('div', 'display:flex;justify-content:space-between;align-items:flex-start;gap:6px;font-size:10px;padding:3px 0 3px 6px;margin:3px 0;' + indentCss + 'border-left:2px solid ' + barClr + ';line-height:1.35;');
-        const leftWrap = el('span', 'display:flex;align-items:flex-start;min-width:0;flex:1;');
+                 const row = el('div', 'display:flex;justify-content:space-between;align-items:flex-start;gap:6px;font-size:10px;padding:3px 0 3px 6px;margin:3px 0;' + indentCss + (isC ? 'background:rgba(248,113,113,0.12);' : (isR ? 'background:rgba(251,146,60,0.12);' : '')) + 'border-left:2px solid ' + barClr + ';line-height:1.35;');
+          const leftWrap = el('span', 'display:flex;align-items:flex-start;min-width:0;flex:1;');
         const cleanMsg = item.msg.replace(/^(?:Makisaur|Maki|FoxySlayer|Foxysaur)\s+(?:visited|scouted)\s+/i, '').replace(/Saltmarsh Harbour/gi, 'Saltmarsh').replace(/Kestrel Crossing/gi, 'Kestrel').replace(/Bellmere Spa/gi, 'Bellmere');
-        leftWrap.appendChild(coopNeonIcon(isBuyLog));
-        const linesWrap = el('span', 'display:flex;flex-direction:column;gap:1px;min-width:0;flex:1;');
+                  const ic = (isC || isR) ? el('span', 'display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;flex-shrink:0;margin-right:5px;') : coopNeonIcon(isBuyLog);
+        if (isC) ic.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" style="fill:none;stroke:#f87171;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 4px rgba(248,113,113,0.95));"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><path d="M9.5 12l1.8 1.8 3.4-3.6"/></svg>';
+        if (isR) ic.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" style="fill:none;stroke:#fb923c;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 4px rgba(251,146,60,0.95));"><path d="M5 3v18"/><path d="M5 4h13l-2.2 4.5L18 13H5"/><circle cx="10.2" cy="8.2" r="1" fill="#fb923c" stroke="none"/><circle cx="13.2" cy="8.2" r="1" fill="#fb923c" stroke="none"/></svg>';
+        leftWrap.appendChild(ic);
+          const linesWrap = el('span', 'display:flex;flex-direction:column;gap:1px;min-width:0;flex:1;');
         cleanMsg.split('\n').forEach((ln, idx) => {
-          const lnClr = isBuyLog ? '#fde68a' : (idx === 0 ? '#e9d5ff' : '#38bdf8');
-          linesWrap.appendChild(el('span', 'color:' + lnClr + ';white-space:normal;word-break:break-word;', ln));
+                 const lnClr = isC ? '#fecaca' : (isR ? '#fb923c' : (isBuyLog ? '#fde68a' : (idx === 0 ? '#e9d5ff' : '#38bdf8')));
+            linesWrap.appendChild(el('span', 'color:' + lnClr + ';white-space:normal;word-break:break-word;', ln));
         });
         leftWrap.appendChild(linesWrap);
         row.appendChild(leftWrap);
@@ -1214,7 +1225,7 @@
     flareWrap.appendChild(catTrack);
               const ftr = el('div', 'margin-top:6px;padding-top:5px;border-top:1px solid #374151;display:flex;justify-content:space-between;font-size:10px;color:#9ca3af;');
   ftr.id = 'st-ftr';
-     ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v14.1'));
+     ftr.append(el('span', '', _0xSIG), el('span', '', 'Route Advisor v14.2'));
     p.append(ftr);
 
   let lastUrl66 = location.href;
